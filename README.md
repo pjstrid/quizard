@@ -87,6 +87,17 @@ npm run lint
 
 All three run in CI on every pull request.
 
+## Keeping Supabase awake
+
+Free Supabase projects are paused after about a week without database activity. The workflow `.github/workflows/keep-alive.yml` calls the `ping()` database function every third day, which writes one timestamp to the `heartbeat` table.
+
+It needs two repository secrets (**Settings → Secrets and variables → Actions**), the same values as in `.env`:
+
+- `SUPABASE_URL`: the Project URL
+- `SUPABASE_PUBLISHABLE_KEY`: the publishable key (never the secret key)
+
+To check it, open the **Actions** tab, choose **Keep Supabase awake** and press **Run workflow**. If a run fails, GitHub emails you. GitHub turns scheduled workflows off after 60 days without commits in a public repo and emails a warning before that; re-enable it in the Actions tab.
+
 ## Workflow
 
 - `main` always works. All work happens on short-lived branches (`feat/…`, `fix/…`, `chore/…`) merged through pull requests.

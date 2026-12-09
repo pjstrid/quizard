@@ -469,5 +469,19 @@ await expect('other sessions stay hidden', () => tv(`select * from game_sessions
 await expect('team palette has no red, green or yellow', () => as(QM, false, `select distinct color from teams`),
   (r) => r?.rows.length > 0 && !r.rows.some((x) => ['#E5484D', '#30A46C', '#FFC53D', '#2ECC71', '#E74C3C', '#FFD200'].includes(x.color)));
 
+// ---------------------------------------------------------------------------
+// Keep-alive: the publishable key (role anon) may ping, nothing else
+// ---------------------------------------------------------------------------
+
+async function asAnon(sql) {
+  await db.exec(`reset role; select set_config('request.jwt.claims', '', false); set role anon;`);
+  try { return await db.query(sql); } finally { await db.exec('reset role'); }
+}
+
+await expect('anon can ping', () => asAnon(`select public.ping() as at`), (r) => r?.rows.length === 1 && r.rows[0].at !== null);
+await expect('anon cannot read the heartbeat table', () => asAnon(`select * from heartbeat`), err(/permission denied/));
+await expect('anon still cannot read quizzes', () => asAnon(`select * from quizzes`), err(/permission denied/));
+await expect('signed-in users cannot ping', () => as(T1, true, `select public.ping()`), err(/permission denied/));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
