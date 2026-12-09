@@ -1,0 +1,26 @@
+name: Keep Supabase awake
+
+# Free Supabase projects are paused after about a week without database
+# activity. This job calls the ping() function every third day so that
+# never happens, even when nobody plays for a while.
+on:
+  schedule:
+    - cron: '0 6 */3 * *'  # 06:00 UTC on day 1, 4, 7, … of each month
+  workflow_dispatch:        # adds a "Run workflow" button in the Actions tab
+
+jobs:
+  ping:
+    name: Ping the database
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call ping()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        # --fail-with-body makes the job fail (and GitHub email you) if the call fails.
+        run: |
+          curl --silent --show-error --fail-with-body \
+            -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}'
