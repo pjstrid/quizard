@@ -470,6 +470,111 @@ await expect('team palette has no red, green or yellow', () => as(QM, false, `se
   (r) => r?.rows.length > 0 && !r.rows.some((x) => ['#E5484D', '#30A46C', '#FFC53D', '#2ECC71', '#E74C3C', '#FFD200'].includes(x.color)));
 
 // ---------------------------------------------------------------------------
+// Tug of war (#20): buzzer duels
+// ---------------------------------------------------------------------------
+
+const quiz7 = (await as(QM, false, `insert into quizzes (title) values ('Dragkamp') returning *`)).rows[0];
+const pool = (n) => Array.from({ length: n }, (_, i) => ({ prompt: `Delfråga ${i + 1}`, answer: `Svar ${i + 1}` }));
+// points = 5 on purpose: a duel scores by rope position (1–3), not the question's points.
+const createTug = (questions, points = 5) =>
+  as(QM, false, `select * from create_question($1, 'tug_of_war', 'Dragkamp', '{}', $2, null, $3)`, [
+    quiz7.id, JSON.stringify({ questions }), points,
+  ]);
+
+await expect('tug of war needs at least 3 sub-questions', () => createTug(pool(2)), err(/invalid_answer_key/));
+await expect('tug of war sub-questions need an answer', () => createTug([...pool(2), { prompt: 'Utan svar', answer: ' ' }]), err(/invalid_answer_key/));
+await expect('create tug of war with 12 sub-questions', () => createTug(pool(12)), rows(1));
+
+const s7 = (await as(QM, false, `insert into game_sessions (quiz_id) values ($1) returning *`, [quiz7.id])).rows[0];
+const join7 = (sub, name) => as(sub, sub !== OTHER, `select * from join_session($1, $2)`, [s7.join_code, name]).then((r) => r.rows[0]);
+const red = await join7(T1, 'Röd');
+await join7(T2, 'Blå');
+const third = await join7(OUT, 'Tredje');
+await expect('tug of war cannot start with 3 teams', () => rpc(QM, false, 'start_quiz', s7.id), err(/tug_team_count/));
+await as(OUT, true, `delete from teams where id = $1`, [third.id]);
+await expect('tug of war starts with 2 teams', () => rpc(QM, false, 'start_quiz', s7.id), rows(1));
+
+const duel7 = async () => (await db.query(`select * from tug_duels where session_id = $1 and active`, [s7.id])).rows[0];
+const openBuzzers = () => db.query(`update tug_duels set buzz_opens_at = now() - interval '1 second'`);
+const buzz = (sub) => rpc(sub, true, 'tug_buzz', s7.id);
+const judge = (correct) => rpc(QM, false, 'tug_judge', s7.id, correct);
+
+await expect('team cannot draw or ask', () => rpc(T1, true, 'tug_next', s7.id), err(/not_session_host/));
+await expect('teams cannot submit an answer to a tug of war', () => rpc(T1, true, 'submit_answer', s7.id, JSON.stringify({})), err(/invalid_answer/));
+await expect('host draws the pairs', () => rpc(QM, false, 'tug_next', s7.id), rows(1));
+await expect('team sees its duel', () => as(T1, true, `select * from tug_duels`), (r) => r?.rows.length === 1 && r.rows[0].step === 'ready' && r.rows[0].prompt === null);
+await expect('no buzzing before a question is asked', () => buzz(T1), err(/buzz_closed/));
+
+await rpc(QM, false, 'tug_next', s7.id);
+await expect('team sees the prompt but not the answer', () => as(T1, true, `select prompt, answer, step from tug_duels`),
+  (r) => r?.rows[0].prompt === 'Delfråga 1' && r.rows[0].answer === null && r.rows[0].step === 'reading');
+const tugId = (await db.query(`select id from questions where quiz_id = $1`, [quiz7.id])).rows[0].id;
+await expect('team still cannot read the pool', () => as(T1, true, `select * from question_keys where question_id = $1`, [tugId]), rows(0));
+await expect('buzzers stay locked for 3 s', () => buzz(T1), err(/buzz_locked/));
+await openBuzzers();
+await expect('first team buzzes', () => buzz(T1), rows(1));
+await expect('second team is too late', () => buzz(T2), err(/buzz_closed/));
+await expect('team cannot judge', () => rpc(T1, true, 'tug_judge', s7.id, true), err(/not_session_host/));
+await expect('team cannot move the rope', () => as(T1, true, `update tug_duels set rope = -3`), err(/permission denied/));
+const duelId = (await duel7()).id;
+await expect('team cannot settle a duel', () => as(T1, true, `select tug_settle($1)`, [duelId]), err(/permission denied/));
+
+const towardRed = (await duel7()).team_a === red.id ? -1 : 1;
+await expect('correct answer pulls toward the buzzing team', () => judge(true).then(duel7),
+  (d) => d?.rope === towardRed && d.result === 'correct' && d.answer === 'Svar 1');
+await expect('host asks the next sub-question', () => rpc(QM, false, 'tug_next', s7.id), rows(1));
+await openBuzzers();
+await buzz(T2);
+await expect('wrong answer pulls toward the opponent', () => judge(false).then(duel7), (d) => d?.rope === 2 * towardRed && d.result === 'wrong');
+await rpc(QM, false, 'tug_next', s7.id);
+await expect('host skips when nobody buzzes; the rope stays', () => rpc(QM, false, 'tug_skip', s7.id).then(duel7),
+  (d) => d?.rope === 2 * towardRed && d.result === 'skipped' && d.answer === 'Svar 3');
+await rpc(QM, false, 'tug_next', s7.id);
+await openBuzzers();
+await buzz(T1);
+await expect('third step wins the duel', () => judge(true).then(duel7),
+  (d) => d?.rope === 3 * towardRed && d.finished && d.winner === red.id);
+await expect('the winner\'s points stay hidden until reveal', () => rpc(T1, true, 'get_scoreboard', s7.id),
+  (r) => r?.rows.find((x) => x.team_id === red.id).score === 0);
+await expect('last duel over: reveal instead of next', () => rpc(QM, false, 'tug_next', s7.id), err(/tug_over/));
+await rpc(QM, false, 'reveal_question', s7.id);
+await expect('the duel winner gets the points', () => rpc(T2, true, 'get_scoreboard', s7.id),
+  (r) => r?.rows[0].team_id === red.id && r.rows[0].score === 3 && r.rows[1].score === 0);  // three steps = 3 points
+await expect('no buzzing after reveal', () => buzz(T1), err(/not_in_duel/));
+await rpc(QM, false, 'finish_quiz', s7.id);
+
+// Four teams: two duels; the cap of 10 sub-questions and an empty pool end a duel.
+const s8 = (await as(QM, false, `insert into game_sessions (quiz_id) values ($1) returning *`, [quiz7.id])).rows[0];
+for (const [sub, name] of [[T1, 'A'], [T2, 'B'], [OUT, 'C'], [OTHER, 'D']]) {
+  await as(sub, sub !== OTHER, `select * from join_session($1, $2)`, [s8.join_code, name]);
+}
+await rpc(QM, false, 'start_quiz', s8.id);
+await rpc(QM, false, 'tug_next', s8.id);
+await expect('four teams make two duels with every team once', () => db.query(`select * from tug_duels where session_id = $1`, [s8.id]),
+  (r) => r.rows.length === 2 && new Set(r.rows.flatMap((d) => [d.team_a, d.team_b])).size === 4);
+for (let i = 0; i < 10; i++) {
+  await rpc(QM, false, 'tug_next', s8.id);
+  await rpc(QM, false, 'tug_skip', s8.id);
+}
+const duel8 = async (no) => (await db.query(`select * from tug_duels where session_id = $1 and duel_no = $2`, [s8.id, no])).rows[0];
+await expect('a duel ends after 10 sub-questions; a centred rope has no winner', () => duel8(1),
+  (d) => d.finished && d.asked === 10 && d.winner === null);
+await expect('next moves on to duel 2', () => rpc(QM, false, 'tug_next', s8.id).then(() => duel8(2)), (d) => d.active && d.step === 'ready');
+await rpc(QM, false, 'tug_next', s8.id);
+await db.query(`update tug_duels set buzz_opens_at = now() - interval '1 second' where session_id = $1`, [s8.id]);
+const leader = (await duel8(2)).team_a;
+const leaderUser = (await db.query(`select user_id from teams where id = $1`, [leader])).rows[0].user_id;
+await rpc(leaderUser, leaderUser !== OTHER, 'tug_buzz', s8.id);
+await rpc(QM, false, 'tug_judge', s8.id, true);
+await rpc(QM, false, 'tug_next', s8.id);
+await rpc(QM, false, 'tug_skip', s8.id);
+await expect('an empty pool ends the duel', () => duel8(2), (d) => d.finished && d.asked === 2 && d.answer === 'Svar 12' && d.winner === leader);
+await expect('one step ahead when the pool runs out = 1 point; the drawn duel scores nothing',
+  () => db.query(`select team_id, points from answers where session_id = $1`, [s8.id]),
+  (r) => r.rows.length === 1 && r.rows[0].team_id === leader && r.rows[0].points === 1);
+await rpc(QM, false, 'finish_quiz', s8.id);
+
+// ---------------------------------------------------------------------------
 // Keep-alive: the publishable key (role anon) may ping, nothing else
 // ---------------------------------------------------------------------------
 

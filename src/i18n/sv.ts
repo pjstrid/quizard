@@ -122,6 +122,7 @@ export const sv = {
     closest: 'Närmast',
     free_text: 'Fritext',
     list_timed: 'Lista',
+    tug_of_war: 'Dragkamp',
   },
 
   form: {
@@ -156,6 +157,17 @@ export const sv = {
     problemCorrectRange: (min: number, max: number) => `Markera ${min}–${max} rätta svar.`,
     problemTimeLimit: 'Välj en tidsgräns.',
     problemNumber: 'Ange rätt svar som ett tal.',
+    tugTitle: 'Rundans namn',
+    tugTitlePlaceholder: 'Dragkamp: Sport',
+    tugQuestions: 'Frågor och svar',
+    tugHint:
+      'Två lag möts i en buzzer-duell och svarar högt. Varje steg repet drar mot ett lag är värt 1 poäng, tre steg vinner direkt. Lägg till 10 frågor per duell: 10 för 2 lag, 20 för 4 lag och 30 för 6 lag. Quizet kräver då 2, 4 eller 6 lag.',
+    tugPrompt: (n: number) => `Fråga ${n}`,
+    tugAnswer: 'Svar',
+    tugAddTen: '+ 10 frågor till',
+    tugFilled: (n: number) => `${n} ${n === 1 ? 'fråga' : 'frågor'} ifyllda`,
+    problemTug: 'Fyll i minst 3 frågor med svar.',
+    problemTugAnswer: (n: number) => `Fråga ${n} saknar svar.`,
   },
 
   hints: {
@@ -278,6 +290,45 @@ export const sv = {
     qrLabel: (code: string) => `QR-kod för att gå med med koden ${code}`,
   },
 
+  tug: {
+    poolCount: (n: number) => `${n} frågor i poolen`,
+    intro: (duels: number) =>
+      duels === 1 ? 'Två lag möts i en buzzer-duell.' : `Lagen lottas ihop till ${duels} buzzer-dueller.`,
+    rules:
+      'Rätt svar drar repet ett steg mot er, fel svar ett steg mot motståndaren. Varje steg är värt 1 poäng och tre steg vinner direkt. Tar frågorna slut får laget som leder sina poäng.',
+    draw: 'Lotta lag',
+    start: 'Starta dragkampen',
+    duelOf: (n: number, total: number) => `Duell ${n} av ${total}`,
+    versus: (a: string, b: string) => `${a} mot ${b}`,
+    questionN: (n: number) => `Fråga ${n} (max 10)`,
+    firstQuestion: 'Ställ första frågan',
+    nextQuestion: 'Nästa fråga',
+    nextDuel: 'Nästa duell',
+    showResult: 'Visa resultat',
+    buzzOpensIn: (seconds: number) => `Buzzern öppnar om ${seconds} …`,
+    waitingForBuzz: 'Väntar på buzz …',
+    buzzedFirst: (team: string) => `${team} var först!`,
+    answerAloud: 'Svara högt',
+    correct: '✓ Rätt',
+    wrong: '✗ Fel',
+    skip: 'Ingen svarade',
+    resultCorrect: (team: string) => `Rätt! Repet drar mot ${team}`,
+    resultWrong: (team: string) => `Fel! Repet glider mot ${team}`,
+    resultSkipped: 'Ingen svarade. Repet står still.',
+    duelWinner: (team: string, points: number) => `${team} vinner duellen! +${points}`,
+    duelDraw: 'Oavgjort. Ingen får poäng.',
+    buzz: 'Buzz!',
+    youBuzzed: 'Ni var först – svara högt!',
+    watching: 'Ni tittar på den här duellen.',
+    sittingOut: 'Ni sitter över den här dragkampen.',
+    waitingForDraw: 'Väntar på lottningen …',
+    waitingForQuestion: 'Väntar på nästa fråga …',
+    wonDuel: (points: number) => `Ni vann duellen! +${points}`,
+    lostDuel: 'Ni förlorade duellen',
+    drawnDuel: 'Duellen blev oavgjord',
+    teamCount: (count: number) => `Quizet har en dragkamp och kräver 2, 4 eller 6 lag. Nu: ${count}.`,
+  },
+
   errors: {
     session_not_found: 'Hittade inget quiz med den koden.',
     session_finished: 'Det quizet är redan avslutat.',
@@ -305,6 +356,11 @@ export const sv = {
     invalid_pick: 'Markera 2–3 rätta svar.',
     invalid_unit: 'Enheten får vara högst 20 tecken.',
     unsupported_question_type: 'Den frågetypen stöds inte än.',
+    tug_team_count: 'Dragkampen kräver 2, 4 eller 6 lag.',
+    tug_over: 'Alla dueller är klara. Visa resultatet.',
+    buzz_locked: 'För tidigt! Vänta tills buzzern öppnar.',
+    buzz_closed: 'Det andra laget var först.',
+    not_in_duel: 'Ert lag är inte med i den här duellen.',
     'Invalid login credentials': 'Fel e-post eller lösenord.',
     'Anonymous sign-ins are disabled':
       'Anonym inloggning är avstängd i Supabase. Slå på den under Authentication → Sign In / Providers.',

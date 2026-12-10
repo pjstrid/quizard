@@ -16,6 +16,7 @@ import {
   typeHint,
   type ChoiceConfig,
   type ManualKey,
+  type TugKey,
 } from '@/lib/question-types';
 import type { Question } from '@/lib/types';
 
@@ -37,6 +38,22 @@ export function QuestionBody({ question, answerKey, payload, large, hideHint, gr
   const theme = useTheme();
   const t = useT();
   const hint = hideHint ? null : typeHint(t, question);
+
+  // Tug of war: in the editor the quizmaster sees the pool; in a game the duel view takes over.
+  if (question.type === 'tug_of_war') {
+    const pool = (answerKey as TugKey | null | undefined)?.questions ?? [];
+    if (pool.length === 0) return null;
+    return (
+      <Card>
+        <ThemedText type="label">{t.tug.poolCount(pool.length)}</ThemedText>
+        {pool.map((q, i) => (
+          <ThemedText key={i} style={{ fontSize: 15, lineHeight: 21 }}>
+            {i + 1}. {q.prompt} <ThemedText style={{ fontSize: 15, lineHeight: 21, color: theme.success, fontWeight: 700 }}>→ {q.answer}</ThemedText>
+          </ThemedText>
+        ))}
+      </Card>
+    );
+  }
 
   if (isManualType(question.type)) {
     const entries = manualEntries(question, payload);

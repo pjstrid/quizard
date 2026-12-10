@@ -8,7 +8,8 @@ export type QuestionType =
   | 'range'
   | 'closest'
   | 'free_text'
-  | 'list_timed';
+  | 'list_timed'
+  | 'tug_of_war';
 
 export type SessionStatus = 'lobby' | 'playing' | 'finished';
 export type SessionPhase = 'question' | 'locked' | 'reveal';
@@ -74,4 +75,27 @@ export type ScoreRow = {
   name: string;
   color: string;
   score: number;
+};
+
+/** Live state of one tug of war duel – mirrors supabase/migrations/*_tug_of_war.sql. */
+export type TugDuel = {
+  id: string;
+  session_id: string;
+  question_id: string;
+  duel_no: number;
+  /** Pulls the rope toward -3 (shown on the left). */
+  team_a: string;
+  /** Pulls the rope toward +3 (shown on the right). */
+  team_b: string;
+  active: boolean;
+  rope: number;
+  asked: number;
+  step: 'ready' | 'reading' | 'buzzed' | 'judged';
+  prompt: string | null;
+  answer: string | null;
+  buzz_opens_at: string | null;
+  buzzed_team: string | null;
+  result: 'correct' | 'wrong' | 'skipped' | null;
+  finished: boolean;
+  winner: string | null;
 };

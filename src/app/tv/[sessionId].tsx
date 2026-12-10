@@ -9,6 +9,7 @@ import { QuestionBody } from '@/components/question-body';
 import { Scoreboard } from '@/components/scoreboard';
 import { TeamList } from '@/components/team-list';
 import { TeamStatus } from '@/components/team-status';
+import { TvTug } from '@/components/tug-of-war';
 import { TvCanvas } from '@/components/tv-canvas';
 import { WinnerBanner } from '@/components/winner-banner';
 import { ThemedText } from '@/components/themed-text';
@@ -141,6 +142,30 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
 
   if (!question) return <Loading />;
   const revealed = session.phase === 'reveal';
+
+  if (question.type === 'tug_of_war') {
+    const header = (
+      <>
+        <ThemedText display themeColor="textSecondary" style={styles.counter}>
+          {t.common.questionOf(session.question_index, session.question_count)} · {t.types.tug_of_war}
+        </ThemedText>
+        <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+      </>
+    );
+    // The duel needs the whole width; the scoreboard joins it after the reveal.
+    return revealed ? (
+      <Columns
+        wide={wide}
+        left={<View style={styles.column}>{header}<TvTug session={session} question={question} teams={teams} /></View>}
+        right={<Scoreboard rows={scores} />}
+      />
+    ) : (
+      <Animated.View key={question.id} entering={FadeInDown.springify().damping(16)} style={styles.column}>
+        {header}
+        <TvTug session={session} question={question} teams={teams} />
+      </Animated.View>
+    );
+  }
   const lockedCount = answers.filter((a) => a.locked_at).length;
 
   return (
