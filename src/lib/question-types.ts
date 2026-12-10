@@ -21,6 +21,8 @@ export type FreeTextConfig = { fields: number };
 export type ManualKey = { answers: string[] };
 export type FreeTextPayload = { answers: string[] };
 export type ListPayload = { items: string[] };
+/** Tug of war: the sub-question pool, hidden from teams like every key. */
+export type TugKey = { questions: { prompt: string; answer: string }[] };
 
 export type AnswerPayload =
   | ChoicePayload
@@ -39,6 +41,7 @@ export const CREATABLE_TYPES: QuestionType[] = [
   'closest',
   'free_text',
   'list_timed',
+  'tug_of_war',
 ];
 
 export const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];

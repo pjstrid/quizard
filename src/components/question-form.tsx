@@ -18,6 +18,7 @@ import {
   type ManualKey,
   type NumericConfig,
   type NumericKey,
+  type TugKey,
 } from '@/lib/question-types';
 import { friendlyError, supabase } from '@/lib/supabase';
 import type { Question, QuestionType } from '@/lib/types';
@@ -25,6 +26,12 @@ import type { Question, QuestionType } from '@/lib/types';
 const TIME_LIMITS: (number | null)[] = [null, 15, 30, 60];
 const LIST_TIME_LIMITS = [30, 60, 90, 120];
 const POINTS = [1, 2, 3, 5];
+/** Tug of war: 10 sub-questions per duel, so rows are added ten at a time (max 60, like the database). */
+const TUG_BATCH = 10;
+const TUG_MAX = 60;
+
+type TugRow = { prompt: string; answer: string };
+const emptyTugRows = (count: number): TugRow[] => Array.from({ length: count }, () => ({ prompt: '', answer: '' }));
 
 /** Option rules per choice type – the database validates the same limits. */
 const OPTION_RULES: Partial<Record<QuestionType, { start: number; min: number; max: number; correct: [number, number] }>> = {
@@ -55,7 +62,14 @@ function stateFrom(question: Question, key: unknown) {
     fields: config.fields ?? 1,
     keyAnswers: [...keyAnswers, '', '', '', ''].slice(0, 4),
     listKey: question.type === 'list_timed' ? keyAnswers.join('\n') : '',
+    tugRows: tugRowsFrom(question.type === 'tug_of_war' ? (key as TugKey | null)?.questions ?? [] : []),
   };
+}
+
+/** Existing sub-questions plus empty rows up to the next multiple of ten. */
+function tugRowsFrom(questions: TugRow[]) {
+  const padded = Math.max(TUG_BATCH, Math.ceil(questions.length / TUG_BATCH) * TUG_BATCH);
+  return [...questions, ...emptyTugRows(padded - questions.length)];
 }
 
 type Props = {
@@ -67,7 +81,7 @@ type Props = {
   onCancel?: () => void;
 };
 
-/** Create or edit a question using one of the seven templates. */
+/** Create or edit a question using one of the templates. */
 export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }: Props) {
   const theme = useTheme();
   const t = useT();
@@ -81,6 +95,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const [fields, setFields] = useState(initial?.fields ?? 1);
   const [keyAnswers, setKeyAnswers] = useState(initial?.keyAnswers ?? ['', '', '', '']);
   const [listKey, setListKey] = useState(initial?.listKey ?? '');
+  const [tugRows, setTugRows] = useState<TugRow[]>(initial?.tugRows ?? emptyTugRows(TUG_BATCH));
   const [timeLimit, setTimeLimit] = useState<number | null>(question ? question.time_limit_s : 30);
   const [points, setPoints] = useState(question?.points ?? 1);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +104,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const rules = OPTION_RULES[type];
   const isList = type === 'list_timed';
   const isFreeText = type === 'free_text';
+  const isTug = type === 'tug_of_war';
 
   function changeType(next: QuestionType) {
     setType(next);
@@ -97,6 +113,8 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
     setError(null);
     // A list question always runs against the clock.
     if (next === 'list_timed' && !LIST_TIME_LIMITS.includes(timeLimit ?? 0)) setTimeLimit(60);
+    // A tug of war has no clock: the quizmaster moves it on.
+    if (next === 'tug_of_war') setTimeLimit(null);
   }
 
   function toggleCorrect(index: number) {
@@ -112,6 +130,10 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const filled = options.map((text, index) => ({ text: text.trim(), index })).filter((o) => o.text);
   const correctMapped = filled.flatMap((o, i) => (correct.includes(o.index) ? [i] : []));
   const numericValue = parseNumber(value, t.decimal);
+  const tugComplete = tugRows
+    .map((r) => ({ prompt: r.prompt.trim(), answer: r.answer.trim() }))
+    .filter((r) => r.prompt && r.answer);
+  const tugHalfDone = tugRows.findIndex((r) => !r.prompt.trim() !== !r.answer.trim());
 
   let problem: string | null = null;
   if (!prompt.trim()) problem = t.form.problemPrompt;
@@ -121,6 +143,9 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       problem = rules.correct[0] === 1 ? t.form.problemCorrect : t.form.problemCorrectRange(rules.correct[0], rules.correct[1]);
   } else if (isList) {
     if (!timeLimit) problem = t.form.problemTimeLimit;
+  } else if (isTug) {
+    if (tugHalfDone >= 0) problem = t.form.problemTugAnswer(tugHalfDone + 1);
+    else if (tugComplete.length < 3) problem = t.form.problemTug;
   } else if (!isFreeText && numericValue === null) problem = t.form.problemNumber;
 
   function buildRequest() {
@@ -133,6 +158,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       const answers = keyAnswers.slice(0, fields).map((a) => a.trim()).filter(Boolean);
       return { config: { fields }, answer: { answers } };
     }
+    if (isTug) return { config: {}, answer: { questions: tugComplete } };
     if (isList) {
       const answers = listKey.split('\n').map((a) => a.trim()).filter(Boolean).slice(0, 300);
       return { config: {}, answer: { answers } };
@@ -149,7 +175,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       p_prompt: prompt.trim(),
       p_config: config,
       p_answer: answer,
-      p_time_limit_s: timeLimit,
+      p_time_limit_s: isTug ? null : timeLimit,
       p_points: points,
     };
     const { error } = question
@@ -164,6 +190,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
     setValue('');
     setKeyAnswers(['', '', '', '']);
     setListKey('');
+    setTugRows(emptyTugRows(TUG_BATCH));
     onSaved();
   }
 
@@ -179,10 +206,10 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       />
 
       <TextField
-        label={t.form.question}
+        label={isTug ? t.form.tugTitle : t.form.question}
         value={prompt}
         onChangeText={setPrompt}
-        placeholder={t.form.questionPlaceholder}
+        placeholder={isTug ? t.form.tugTitlePlaceholder : t.form.questionPlaceholder}
         maxLength={500}
         multiline
       />
@@ -274,7 +301,48 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
         </>
       )}
 
-      {!rules && !isFreeText && !isList && (
+      {isTug && (
+        <>
+          <ThemedText themeColor="textSecondary">{t.form.tugHint}</ThemedText>
+          <ThemedText type="label">
+            {t.form.tugQuestions} · {t.form.tugFilled(tugComplete.length)}
+          </ThemedText>
+          {tugRows.map((row, i) => (
+            <View key={i} style={styles.tugRow}>
+              <ThemedText display themeColor="textSecondary" style={styles.tugNumber}>
+                {i + 1}
+              </ThemedText>
+              <View style={{ flex: 1, gap: Spacing.one }}>
+                <TextInput
+                  value={row.prompt}
+                  onChangeText={(text) => setTugRows((prev) => prev.map((r, j) => (j === i ? { ...r, prompt: text } : r)))}
+                  placeholder={t.form.tugPrompt(i + 1)}
+                  placeholderTextColor={theme.textSecondary}
+                  maxLength={500}
+                  style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                />
+                <TextInput
+                  value={row.answer}
+                  onChangeText={(text) => setTugRows((prev) => prev.map((r, j) => (j === i ? { ...r, answer: text } : r)))}
+                  placeholder={t.form.tugAnswer}
+                  placeholderTextColor={theme.textSecondary}
+                  maxLength={200}
+                  style={[styles.input, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+                />
+              </View>
+            </View>
+          ))}
+          {tugRows.length < TUG_MAX && (
+            <Button
+              title={t.form.tugAddTen}
+              variant="secondary"
+              onPress={() => setTugRows((prev) => [...prev, ...emptyTugRows(TUG_BATCH)])}
+            />
+          )}
+        </>
+      )}
+
+      {!rules && !isFreeText && !isList && !isTug && (
         <View style={styles.optionRow}>
           <View style={{ flex: 2 }}>
             <TextField
@@ -291,19 +359,28 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
         </View>
       )}
 
-      <ThemedText type="label">{t.form.timeLimit}</ThemedText>
-      <Chips
-        items={(isList ? LIST_TIME_LIMITS : TIME_LIMITS).map((l) => ({ key: String(l), label: l ? t.common.seconds(l) : t.form.noTimeLimit }))}
-        value={String(timeLimit)}
-        onChange={(k) => setTimeLimit(k === 'null' ? null : Number(k))}
-      />
+      {!isTug && (
+        <>
+          <ThemedText type="label">{t.form.timeLimit}</ThemedText>
+          <Chips
+            items={(isList ? LIST_TIME_LIMITS : TIME_LIMITS).map((l) => ({ key: String(l), label: l ? t.common.seconds(l) : t.form.noTimeLimit }))}
+            value={String(timeLimit)}
+            onChange={(k) => setTimeLimit(k === 'null' ? null : Number(k))}
+          />
+        </>
+      )}
 
-      <ThemedText type="label">{t.form.points}</ThemedText>
-      <Chips
-        items={POINTS.map((p) => ({ key: String(p), label: t.common.points(p) }))}
-        value={String(points)}
-        onChange={(k) => setPoints(Number(k))}
-      />
+      {/* A tug of war scores by rope position (1–3 points), so it has no points setting. */}
+      {!isTug && (
+        <>
+          <ThemedText type="label">{t.form.points}</ThemedText>
+          <Chips
+            items={POINTS.map((p) => ({ key: String(p), label: t.common.points(p) }))}
+            value={String(points)}
+            onChange={(k) => setPoints(Number(k))}
+          />
+        </>
+      )}
 
       <ErrorText>{error}</ErrorText>
       {problem && prompt.trim() !== '' && <ThemedText themeColor="textSecondary">{problem}</ThemedText>}
@@ -368,6 +445,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: FontFamily.body[600],
   },
+  tugRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'flex-start' },
+  tugNumber: { width: 28, paddingTop: Spacing.two + 2, fontSize: 14, lineHeight: 20, fontWeight: 700, textAlign: 'right' },
   multiline: { minHeight: 120, paddingTop: Spacing.two, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', gap: Spacing.two, flexWrap: 'wrap' },
   chip: { paddingHorizontal: Spacing.three + 2, paddingVertical: Spacing.two + 2 },

@@ -133,7 +133,9 @@ export default function QuizScreen() {
         ) : (
           <Card key={q.id}>
             <ThemedText type="label">
-              {t.editor.questionHeader(i + 1)} · {t.types[q.type]} · {t.common.points(q.points)}
+              {t.editor.questionHeader(i + 1)} · {t.types[q.type]}
+              {/* A tug of war scores 1–3 points by rope position instead. */}
+              {q.type === 'tug_of_war' ? '' : ` · ${t.common.points(q.points)}`}
               {q.time_limit_s ? ` · ${t.common.seconds(q.time_limit_s)}` : ''}
             </ThemedText>
             <ThemedText style={styles.prompt}>{q.prompt}</ThemedText>

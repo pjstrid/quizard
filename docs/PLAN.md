@@ -35,6 +35,7 @@ One thing to keep in mind: `postgres_changes` checks RLS per subscriber. For a f
 | `closest` | Closest wins | `{unit?}` / `{value: 2097}` / `{value}` | auto: smallest distance wins, ties share the points |
 | `free_text` | Free text, 1–4 answers | `{fields: 1–4}` / `{answers: [...]}` (optional) / `{answers: [...]}` | manual: points per accepted field |
 | `list_timed` | List as many as you can (needs `time_limit_s`) | `{}` / `{answers: [...]}` (optional) / `{items: [...]}` | manual: points per accepted item, auto-submitted when time is up |
+| `tug_of_war` | Tug of war: buzzer duels between two teams (2, 4 or 6 teams) | `{}` / `{questions: [{prompt, answer}, 3–60]}` / no payload: teams buzz with `tug_buzz()` and answer out loud | manual: the QM judges right/wrong, the rope moves one step; ±3, 10 questions or an empty pool ends a duel. The team with the rope on its side scores 1 point per step (1–3), a centred rope is a draw. `points` is not used. Live state in `tug_duels` |
 
 Correct answers live in a **separate table** (`question_keys`) that only the QM can read before the reveal. Otherwise a team could read the answer key straight from the database.
 
@@ -84,5 +85,6 @@ Team phone ──submit_answer RPC (lock in)──► Postgres
 
 8. ✅ **English UI** (#7): typed translations in `src/i18n/` (Swedish + English), device language by default with a picker on the start screen.
 9. ✅ **Apple TV via AirPlay** (#8): a second iPhone/iPad/Mac shows the big screen and mirrors it. The big screen scales to any window, turns to landscape and keeps the device awake. Chromecast and a native AirPlay second screen need a development build and are left for later.
+10. ✅ **Tug of war** (#20): a buzzer duel template. Pairs are drawn at random, buzzers open 3 s after a question, the quizmaster judges answers given out loud and moves on by hand.
 
 After MVP: Chromecast, native AirPlay second screen (development build), images in questions (Supabase Storage), sharing quizzes, public quizzes.

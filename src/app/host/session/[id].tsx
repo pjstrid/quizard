@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Countdown, useSecondsLeft } from '@/components/countdown';
@@ -10,6 +10,7 @@ import { QuestionBody } from '@/components/question-body';
 import { Scoreboard } from '@/components/scoreboard';
 import { TeamList } from '@/components/team-list';
 import { TeamStatus } from '@/components/team-status';
+import { HostTug, TugSummary, useTugDuels } from '@/components/tug-of-war';
 import { WinnerBanner } from '@/components/winner-banner';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Loading, Screen } from '@/components/ui';
@@ -33,6 +34,9 @@ export default function HostSessionScreen() {
   const { session, teams, loading, error: loadError } = useSessionLive(id);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<HostRpc | null>(null);
+  const hasTug = useHasTug(session?.quiz_id);
+  // A tug of war pairs teams up, so the quiz needs 2, 4 or 6 teams (#20).
+  const tugBlocked = hasTug && ![2, 4, 6].includes(teams.length);
 
   async function run(fn: HostRpc) {
     setError(null);
@@ -66,6 +70,11 @@ export default function HostSessionScreen() {
           <TeamList teams={teams} large />
           <DisplayPairing sessionId={session.id} />
           <ErrorText>{error}</ErrorText>
+          {tugBlocked && teams.length > 0 && (
+            <ThemedText themeColor="textSecondary" style={styles.center}>
+              {t.tug.teamCount(teams.length)}
+            </ThemedText>
+          )}
           {teams.length === 0 && (
             <ThemedText themeColor="textSecondary" style={styles.center}>
               {t.host.startHint}
@@ -75,7 +84,7 @@ export default function HostSessionScreen() {
             title={t.host.start}
             onPress={() => run('start_quiz')}
             loading={busy === 'start_quiz'}
-            disabled={teams.length === 0}
+            disabled={teams.length === 0 || tugBlocked}
           />
           <Button title={t.common.cancel} variant="danger" onPress={cancelSession} />
         </>
@@ -88,6 +97,22 @@ export default function HostSessionScreen() {
       {session.status === 'finished' && <FinishedView session={session} />}
     </Screen>
   );
+}
+
+/** Whether the quiz has a tug of war question. */
+function useHasTug(quizId: string | undefined) {
+  const [hasTug, setHasTug] = useState(false);
+  useEffect(() => {
+    if (!quizId) return;
+    supabase
+      .from('questions')
+      .select('id')
+      .eq('quiz_id', quizId)
+      .eq('type', 'tug_of_war')
+      .limit(1)
+      .then(({ data }) => setHasTug((data ?? []).length > 0));
+  }, [quizId]);
+  return hasTug;
 }
 
 function JoinCode({ code }: { code: string }) {
@@ -134,6 +159,33 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
   const [peek, setPeek] = useState(false);
 
   if (!question) return <Loading />;
+
+  if (question.type === 'tug_of_war') {
+    return (
+      <>
+        <DisplayPairing sessionId={session.id} compact />
+        <ThemedText type="label">
+          {t.common.questionOf(session.question_index, session.question_count)} · {t.types.tug_of_war}
+        </ThemedText>
+        <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+        {revealed ? (
+          <>
+            <TugResults sessionId={session.id} questionId={question.id} teams={teams} />
+            <Scoreboard rows={scores} />
+            <ErrorText>{error}</ErrorText>
+            <Button
+              title={isLast ? t.host.showFinal : t.host.next}
+              onPress={() => run('next_question')}
+              loading={busy === 'next_question'}
+            />
+          </>
+        ) : (
+          <HostTug session={session} question={question} answerKey={answerKey} teams={teams} />
+        )}
+        <Button title={t.host.finish} variant="danger" onPress={() => run('finish_quiz')} loading={busy === 'finish_quiz'} />
+      </>
+    );
+  }
 
   return (
     <>
@@ -196,6 +248,10 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
       <Button title={t.host.finish} variant="danger" onPress={() => run('finish_quiz')} loading={busy === 'finish_quiz'} />
     </>
   );
+}
+
+function TugResults({ sessionId, questionId, teams }: { sessionId: string; questionId: string; teams: Team[] }) {
+  return <TugSummary duels={useTugDuels(sessionId, questionId)} teams={teams} />;
 }
 
 function FinishedView({ session }: { session: GameSession }) {

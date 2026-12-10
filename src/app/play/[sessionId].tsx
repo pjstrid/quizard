@@ -9,6 +9,7 @@ import { QuestionBody } from '@/components/question-body';
 import { Scoreboard } from '@/components/scoreboard';
 import { TeamList } from '@/components/team-list';
 import { TeamMarker } from '@/components/team-marker';
+import { TeamTug } from '@/components/tug-of-war';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, Loading, Screen } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -59,7 +60,7 @@ export default function PlayScreen() {
         </>
       )}
 
-      {session.status === 'playing' && <PlayingView session={session} team={myTeam} teamCount={teams.length} />}
+      {session.status === 'playing' && <PlayingView session={session} team={myTeam} teams={teams} />}
 
       {session.status === 'finished' && <FinishedView session={session} team={myTeam} onLeave={leave} />}
     </Screen>
@@ -75,12 +76,12 @@ function TeamBadge({ team }: { team: Team }) {
   );
 }
 
-function PlayingView({ session, team, teamCount }: { session: GameSession; team: Team; teamCount: number }) {
+function PlayingView({ session, team, teams }: { session: GameSession; team: Team; teams: Team[] }) {
   const t = useT();
   const { question, answerKey } = useCurrentQuestion(session);
   const scores = useScoreboard(
     session.id,
-    `${session.current_position}-${session.phase}-${teamCount}-${session.scores_version}`,
+    `${session.current_position}-${session.phase}-${teams.length}-${session.scores_version}`,
   );
 
   if (!question) return <Loading />;
@@ -91,8 +92,12 @@ function PlayingView({ session, team, teamCount }: { session: GameSession; team:
         {t.common.questionOf(session.question_index, session.question_count)}
       </ThemedText>
       <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
-      {/* key: a fresh component (and empty selection) for every question */}
-      <AnswerArea key={question.id} session={session} question={question} answerKey={answerKey} />
+      {question.type === 'tug_of_war' ? (
+        <TeamTug session={session} question={question} team={team} teams={teams} />
+      ) : (
+        // key: a fresh component (and empty selection) for every question
+        <AnswerArea key={question.id} session={session} question={question} answerKey={answerKey} />
+      )}
       {session.phase === 'reveal' && <Scoreboard rows={scores} highlightTeamId={team.id} />}
     </>
   );
