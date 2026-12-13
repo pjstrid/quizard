@@ -95,6 +95,21 @@ Check it before the quiz night:
 - Open `https://<project>.vercel.app/tv` directly. The pairing screen should show, not a 404.
 - On a phone on mobile data, open a lobby's QR code and join as a team.
 
+### Install on the home screen
+
+The web app is installable: it opens full screen with the QUIZARD icon, like a native app, without an app store.
+
+- **iPhone (Safari):** Share → **Add to Home Screen**.
+- **Android (Chrome):** menu → **Install app** (or **Add to Home screen**).
+
+The files live in `public/`, which `expo export` copies into `dist/`:
+
+- `index.html`: Expo's HTML template (`npx expo customize public/index.html`) with the manifest link, the iPhone icon and the theme color added to `<head>`.
+- `manifest.json`: name, colors, `"display": "standalone"` and the icons.
+- `icon-192.png`, `icon-512.png`, `apple-touch-icon.png` (180 px): scaled from `assets/images/icon.png` with macOS `sips`, e.g. `sips -z 192 192 assets/images/icon.png --out public/icon-192.png`.
+
+There is no service worker, so the app needs a connection, which a live quiz needs anyway.
+
 ## Checks
 
 ```bash
