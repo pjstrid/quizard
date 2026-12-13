@@ -44,3 +44,6 @@ example
 
 # Supabase keys (local only)
 .env
+
+# Vercel CLI project link
+.vercel

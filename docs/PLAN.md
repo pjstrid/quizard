@@ -87,4 +87,6 @@ Team phone ──submit_answer RPC (lock in)──► Postgres
 9. ✅ **Apple TV via AirPlay** (#8): a second iPhone/iPad/Mac shows the big screen and mirrors it. The big screen scales to any window, turns to landscape and keeps the device awake. Chromecast and a native AirPlay second screen need a development build and are left for later.
 10. ✅ **Tug of war** (#20): a buzzer duel template. Pairs are drawn at random, buzzers open 3 s after a question, the quizmaster judges answers given out loud and moves on by hand.
 
+Hosting: the web app can be deployed to Vercel (`vercel.json`, see the README). Supabase stays the backend.
+
 After MVP: Chromecast, native AirPlay second screen (development build), images in questions (Supabase Storage), sharing quizzes, public quizzes.
