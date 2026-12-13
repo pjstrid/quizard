@@ -69,6 +69,32 @@ The big screen is laid out for 1280×720 and scaled to the window, so it looks t
 
 To show the web address in the native app, set `EXPO_PUBLIC_WEB_URL` in `.env`. During development the TV can use `http://<your-computer's-ip>:8081/tv` on the same network.
 
+## Deploy the web app (Vercel)
+
+For a real quiz night, put the web app online. Then teams join from any Wi-Fi or mobile data by scanning the QR code, and no computer has to run `expo start`. The database already lives in Supabase, so only the web app is deployed.
+
+`vercel.json` tells Vercel how to build:
+
+- `npx expo export -p web` builds the app into `dist/`. The app is a single-page app (`"output": "single"` in `app.json`).
+- The `rewrites` rule sends every path (`/join`, `/play/…`, `/tv`) to the app's `index.html`, so links and QR codes open the right screen instead of a 404.
+
+Set it up once:
+
+1. Sign in at [vercel.com](https://vercel.com) with GitHub.
+2. Choose **Add New → Project** and import this repository. Keep the framework preset at **Other**; `vercel.json` sets the build command and output folder.
+3. Under **Environment Variables**, add the same two values as in `.env`:
+   - `EXPO_PUBLIC_SUPABASE_URL`
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (never the secret key)
+
+   They are baked into the JavaScript when the app is built, so redeploy after changing them.
+4. Press **Deploy**. You get an address like `https://<project>.vercel.app`. Every push to `main` deploys again automatically.
+5. Optional: in Supabase, set **Authentication → URL Configuration → Site URL** to that address, so links in emails (e.g. password recovery) open the live app.
+
+Check it before the quiz night:
+
+- Open `https://<project>.vercel.app/tv` directly. The pairing screen should show, not a 404.
+- On a phone on mobile data, open a lobby's QR code and join as a team.
+
 ## Checks
 
 ```bash
