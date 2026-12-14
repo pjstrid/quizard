@@ -90,7 +90,7 @@ export const sv = {
     gameRunning: 'Spel pågår',
     resume: 'Fortsätt spelet',
     newQuiz: 'Nytt quiz',
-    newQuizExample: 'Fredagsquiz hos Anna',
+    newQuizExample: 'Fredagsquiz',
     create: 'Skapa quiz',
     startGame: 'Starta spel',
     questions: 'Frågor',

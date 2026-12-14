@@ -86,7 +86,7 @@ export const en: Strings = {
     gameRunning: 'Game in progress',
     resume: 'Continue the game',
     newQuiz: 'New quiz',
-    newQuizExample: "Friday quiz at Anna's",
+    newQuizExample: 'Friday quiz',
     create: 'Create quiz',
     startGame: 'Start game',
     questions: 'Questions',
