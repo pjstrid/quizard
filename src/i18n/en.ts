@@ -6,6 +6,7 @@ export const en: Strings = {
   decimal: '.',
 
   common: {
+    questionImage: 'Question image',
     back: 'Back',
     cancel: 'Cancel',
     delete: 'Delete',
@@ -163,6 +164,12 @@ export const en: Strings = {
     tugFilled: (n) => `${n} ${n === 1 ? 'question' : 'questions'} filled in`,
     problemTug: 'Fill in at least 3 questions with answers.',
     problemTugAnswer: (n) => `Question ${n} has no answer.`,
+    image: 'Image (optional)',
+    imageHint: "Shown large on the big screen once the question has started. Teams don't see it on their phones.",
+    pickImage: 'Choose image',
+    replaceImage: 'Replace image',
+    removeImage: 'Remove image',
+    imageTooLarge: 'The image is too large (max 10 MB).',
   },
 
   hints: {
@@ -205,6 +212,7 @@ export const en: Strings = {
   play: {
     notInQuiz: "You're not in this quiz",
     toStart: 'Back to start',
+    lookAtBigScreen: 'Look at the big screen – this question has a picture.',
     waitingForStart: 'Waiting for the quizmaster to start the quiz …',
     leave: 'Leave the quiz',
     locked: '✓ Your answer is locked in!',

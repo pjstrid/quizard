@@ -1,7 +1,9 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Chamfer } from '@/components/chamfer';
+import { QuestionImage } from '@/components/question-image';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText, TextField } from '@/components/ui';
 import { FontFamily, Spacing } from '@/constants/theme';
@@ -20,6 +22,7 @@ import {
   type NumericKey,
   type TugKey,
 } from '@/lib/question-types';
+import { MAX_IMAGE_BYTES, removeQuestionImage, supportsImage, uploadQuestionImage } from '@/lib/question-image';
 import { friendlyError, supabase } from '@/lib/supabase';
 import type { Question, QuestionType } from '@/lib/types';
 
@@ -98,6 +101,9 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const [tugRows, setTugRows] = useState<TugRow[]>(initial?.tugRows ?? emptyTugRows(TUG_BATCH));
   const [timeLimit, setTimeLimit] = useState<number | null>(question ? question.time_limit_s : 30);
   const [points, setPoints] = useState(question?.points ?? 1);
+  // The saved image to keep (null once removed), and a newly picked one that is uploaded on save.
+  const [imagePath, setImagePath] = useState<string | null>(question?.image_path ?? null);
+  const [picked, setPicked] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -115,6 +121,21 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
     if (next === 'list_timed' && !LIST_TIME_LIMITS.includes(timeLimit ?? 0)) setTimeLimit(60);
     // A tug of war has no clock: the quizmaster moves it on.
     if (next === 'tug_of_war') setTimeLimit(null);
+  }
+
+  async function pickImage() {
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (result.canceled) return;
+    const asset = result.assets[0];
+    // fileSize is missing on web, where the browser's File object has the size.
+    if ((asset.fileSize ?? asset.file?.size ?? 0) > MAX_IMAGE_BYTES) return setError(t.form.imageTooLarge);
+    setError(null);
+    setPicked(asset);
+  }
+
+  function removeImage() {
+    setPicked(null);
+    setImagePath(null);
   }
 
   function toggleCorrect(index: number) {
@@ -169,6 +190,17 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   async function save() {
     setError(null);
     setBusy(true);
+    const withImage = supportsImage(type);
+    // Upload first, so a failed upload leaves the question untouched.
+    let uploadedPath: string | null = null;
+    if (withImage && picked) {
+      const upload = await uploadQuestionImage(quizId, picked);
+      if (upload.error) {
+        setBusy(false);
+        return setError(friendlyError(upload.error));
+      }
+      uploadedPath = upload.path;
+    }
     const { config, answer } = buildRequest();
     const params = {
       p_type: type,
@@ -178,11 +210,30 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       p_time_limit_s: isTug ? null : timeLimit,
       p_points: points,
     };
-    const { error } = question
+    const { data, error } = question
       ? await supabase.rpc('update_question', { p_question_id: question.id, ...params })
       : await supabase.rpc('create_question', { p_quiz_id: quizId, ...params });
+    if (error) {
+      setBusy(false);
+      await removeQuestionImage(uploadedPath);
+      return setError(friendlyError(error));
+    }
+
+    // Other templates have no image, so switching to one drops it.
+    const oldPath = question?.image_path ?? null;
+    const newPath = withImage ? uploadedPath ?? imagePath : null;
+    if (newPath !== oldPath) {
+      const { error: imageError } = await supabase.rpc('set_question_image', {
+        p_question_id: (data as Question).id,
+        p_image_path: newPath,
+      });
+      if (imageError) {
+        setBusy(false);
+        return setError(friendlyError(imageError));
+      }
+      await removeQuestionImage(oldPath);
+    }
     setBusy(false);
-    if (error) return setError(friendlyError(error));
     if (question) return onSaved();
     setPrompt('');
     setOptions(initialOptions(t, type));
@@ -191,6 +242,8 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
     setKeyAnswers(['', '', '', '']);
     setListKey('');
     setTugRows(emptyTugRows(TUG_BATCH));
+    setPicked(null);
+    setImagePath(null);
     onSaved();
   }
 
@@ -213,6 +266,28 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
         maxLength={500}
         multiline
       />
+
+      {supportsImage(type) && (
+        <>
+          <ThemedText type="label">{t.form.image}</ThemedText>
+          <ThemedText themeColor="textSecondary">{t.form.imageHint}</ThemedText>
+          <QuestionImage path={imagePath} uri={picked?.uri} height={180} />
+          <View style={styles.optionRow}>
+            <View style={{ flex: 1 }}>
+              <Button
+                title={picked || imagePath ? t.form.replaceImage : t.form.pickImage}
+                variant="secondary"
+                onPress={pickImage}
+              />
+            </View>
+            {(picked || imagePath) && (
+              <View style={{ flex: 1 }}>
+                <Button title={t.form.removeImage} variant="secondary" onPress={removeImage} />
+              </View>
+            )}
+          </View>
+        </>
+      )}
 
       {rules && (
         <>

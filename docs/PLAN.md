@@ -45,7 +45,8 @@ See `supabase/migrations/` for the source of truth.
 
 ```
 quizzes        id, owner_id, title, created_at
-questions      id, quiz_id, position, type, prompt, config jsonb, time_limit_s, points
+questions      id, quiz_id, position, type, prompt, config jsonb, time_limit_s, points,
+               image_path                                    -- private Storage bucket question-images
 question_keys  question_id (PK), answer jsonb               -- QM only (teams after reveal)
 game_sessions  id, quiz_id, host_id, join_code, status, current_position, phase,
                phase_started_at                              -- status: lobby|playing|finished
@@ -86,7 +87,8 @@ Team phone ──submit_answer RPC (lock in)──► Postgres
 8. ✅ **English UI** (#7): typed translations in `src/i18n/` (Swedish + English), device language by default with a picker on the start screen.
 9. ✅ **Apple TV via AirPlay** (#8): a second iPhone/iPad/Mac shows the big screen and mirrors it. The big screen scales to any window, turns to landscape and keeps the device awake. Chromecast and a native AirPlay second screen need a development build and are left for later.
 10. ✅ **Tug of war** (#20): a buzzer duel template. Pairs are drawn at random, buzzers open 3 s after a question, the quizmaster judges answers given out loud and moves on by hand.
+11. ✅ **Question images** (#24): multiple choice, several right, 50/50 and free text can have an image, uploaded with `expo-image-picker` to a private Supabase Storage bucket. Only the big screen shows it, once the question has started; team phones say "look at the big screen". Storage policies let only the quiz owner and paired displays download it (signed URLs).
 
 Hosting: the web app can be deployed to Vercel (`vercel.json`, see the README). Supabase stays the backend.
 
-After MVP: Chromecast, native AirPlay second screen (development build), images in questions (Supabase Storage), sharing quizzes, public quizzes.
+After MVP: Chromecast, native AirPlay second screen (development build), sharing quizzes, public quizzes.
