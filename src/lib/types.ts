@@ -55,6 +55,8 @@ export type Question = {
   config: Record<string, unknown>; // see src/lib/question-types.ts
   time_limit_s: number | null;
   points: number;
+  /** Path in the private "question-images" bucket (classic templates only). */
+  image_path: string | null;
 };
 
 export type Answer = {

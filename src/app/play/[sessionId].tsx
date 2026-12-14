@@ -78,6 +78,7 @@ function TeamBadge({ team }: { team: Team }) {
 
 function PlayingView({ session, team, teams }: { session: GameSession; team: Team; teams: Team[] }) {
   const t = useT();
+  const theme = useTheme();
   const { question, answerKey } = useCurrentQuestion(session);
   const scores = useScoreboard(
     session.id,
@@ -92,6 +93,10 @@ function PlayingView({ session, team, teams }: { session: GameSession; team: Tea
         {t.common.questionOf(session.question_index, session.question_count)}
       </ThemedText>
       <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+      {/* The image is only on the big screen (#24), so point the team there. */}
+      {question.image_path && (
+        <ThemedText style={{ color: theme.primary }}>{t.play.lookAtBigScreen}</ThemedText>
+      )}
       {question.type === 'tug_of_war' ? (
         <TeamTug session={session} question={question} team={team} teams={teams} />
       ) : (

@@ -23,6 +23,12 @@ await db.exec(`
   grant usage on schema auth, public to anon, authenticated;
   grant execute on all functions in schema auth to anon, authenticated;
   create publication supabase_realtime;
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text, owner uuid default auth.uid());
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, delete on storage.objects to authenticated;
 `);
 // Apply every migration in order, like `supabase db push` would.
 const dir = process.argv[2] ?? 'supabase/migrations';
@@ -573,6 +579,59 @@ await expect('one step ahead when the pool runs out = 1 point; the drawn duel sc
   () => db.query(`select team_id, points from answers where session_id = $1`, [s8.id]),
   (r) => r.rows.length === 1 && r.rows[0].team_id === leader && r.rows[0].points === 1);
 await rpc(QM, false, 'finish_quiz', s8.id);
+
+// ---------------------------------------------------------------------------
+// #24: question images in Storage
+// ---------------------------------------------------------------------------
+
+const quizI = (await as(QM, false, `insert into quizzes (title) values ('Bilder') returning *`)).rows[0];
+const imgQuestion = async (type, config, answer) =>
+  (await as(QM, false, `select * from create_question($1, $2, 'Vad är det här?', $3, $4)`, [
+    quizI.id, type, JSON.stringify(config), JSON.stringify(answer),
+  ])).rows[0];
+const qi1 = await imgQuestion('single_choice', { options: ['A', 'B', 'C'] }, { correct: 0 });
+const qi2 = await imgQuestion('free_text', { fields: 1 }, { answers: ['Tomte'] });
+const qi3 = await imgQuestion('multi_choice', { options: ['A', 'B', 'C', 'D', 'E'], pick: 2 }, { correct: [0, 1] });
+const qi4 = await imgQuestion('closest', {}, { value: 42 });
+const img1 = `${quizI.id}/one.jpg`;
+const img2 = `${quizI.id}/two.jpg`;
+const upload = (sub, anon, name) =>
+  as(sub, anon, `insert into storage.objects (bucket_id, name) values ('question-images', $1) returning name`, [name]);
+const images = (sub, anon) => as(sub, anon, `select name from storage.objects where bucket_id = 'question-images' order by name`);
+const setImage = (sub, anon, questionId, path) => rpc(sub, anon, 'set_question_image', questionId, path);
+
+await expect('the bucket is private', () => db.query(`select public from storage.buckets where id = 'question-images'`), (r) => r?.rows[0]?.public === false);
+await expect('quiz owner uploads an image', () => upload(QM, false, img1), rows(1));
+await upload(QM, false, img2);
+await expect('another user cannot upload into the quiz folder', () => upload(OTHER, false, `${quizI.id}/x.jpg`), err(/row-level security/));
+await expect('a team cannot upload', () => upload(T1, true, `${quizI.id}/x.jpg`), err(/row-level security/));
+await expect('a malformed path is refused, not an error', () => upload(QM, false, 'no-folder.jpg'), err(/row-level security/));
+await expect('owner attaches an image to single_choice', () => setImage(QM, false, qi1.id, img1), (r) => r?.rows[0]?.image_path === img1);
+await expect('owner attaches an image to free_text', () => setImage(QM, false, qi2.id, img2), (r) => r?.rows[0]?.image_path === img2);
+await expect('owner attaches an image to multi_choice', () => setImage(QM, false, qi3.id, img1), (r) => r?.rows[0]?.image_path === img1);
+await expect('closest cannot have an image', () => setImage(QM, false, qi4.id, img1), err(/image_not_supported/));
+await expect('only images from the quiz folder', () => setImage(QM, false, qi1.id, `${quiz.id}/one.jpg`), err(/invalid_image/));
+await expect('another user cannot attach images', () => setImage(OTHER, false, qi1.id, img1), err(/not_quiz_owner/));
+await expect('null removes an image (any type)', () => setImage(QM, false, qi4.id, null), (r) => r?.rows[0]?.image_path === null);
+await setImage(QM, false, qi3.id, null);
+
+const sI = (await as(QM, false, `insert into game_sessions (quiz_id) values ($1) returning *`, [quizI.id])).rows[0];
+await as(T1, true, `select * from join_session($1, 'Bildlaget')`, [sI.join_code]);
+await as(TV, true, `select pair_display($1)`, [(await rpc(QM, false, 'get_display_code', sI.id)).rows[0].get_display_code]);
+await expect('owner reads the images', () => images(QM, false), rows(2));
+await expect('lobby: team cannot read the images', () => images(T1, true), rows(0));
+await expect('lobby: display cannot read the images', () => images(TV, true), rows(0));
+await rpc(QM, false, 'start_quiz', sI.id);
+await expect('a team never reads images (big screen only)', () => images(T1, true), rows(0));
+await expect('display reads only the started question\'s image', () => images(TV, true), (r) => r?.rows.length === 1 && r.rows[0].name === img1);
+await expect('outsider reads no images', () => images(OUT, false), rows(0));
+await expect('no image changes while the quiz is played', () => setImage(QM, false, qi1.id, null), err(/quiz_in_play/));
+await expect('a team cannot delete an image', () => as(T1, true, `delete from storage.objects returning name`), rows(0));
+await rpc(QM, false, 'reveal_question', sI.id);
+await rpc(QM, false, 'next_question', sI.id);
+await expect('the next question\'s image becomes readable on the display', () => images(TV, true), rows(2));
+await rpc(QM, false, 'finish_quiz', sI.id);
+await expect('owner deletes an image', () => as(QM, false, `delete from storage.objects where name = $1 returning name`, [img2]), rows(1));
 
 // ---------------------------------------------------------------------------
 // Keep-alive: the publishable key (role anon) may ping, nothing else

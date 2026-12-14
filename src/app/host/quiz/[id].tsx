@@ -4,10 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { QuestionBody } from '@/components/question-body';
 import { QuestionForm } from '@/components/question-form';
+import { QuestionImage } from '@/components/question-image';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ConfirmButton, ErrorText, Screen, TextField } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { useT } from '@/i18n';
+import { IMAGE_BUCKET, removeQuestionImage } from '@/lib/question-image';
 import { startSession } from '@/lib/start-session';
 import { friendlyError, supabase } from '@/lib/supabase';
 import type { GameSession, Question, Quiz } from '@/lib/types';
@@ -139,6 +141,7 @@ export default function QuizScreen() {
               {q.time_limit_s ? ` · ${t.common.seconds(q.time_limit_s)}` : ''}
             </ThemedText>
             <ThemedText style={styles.prompt}>{q.prompt}</ThemedText>
+            <QuestionImage path={q.image_path} height={140} />
             <QuestionBody question={q} answerKey={q.question_keys?.answer} />
             <View style={styles.toolbar}>
               <Button
@@ -161,7 +164,13 @@ export default function QuizScreen() {
                 title={t.common.delete}
                 disabled={inPlay}
                 loading={busy === `delete-${q.id}`}
-                onConfirm={() => act(`delete-${q.id}`, () => supabase.rpc('delete_question', { p_question_id: q.id }))}
+                onConfirm={() =>
+                  act(`delete-${q.id}`, async () => {
+                    const result = await supabase.rpc('delete_question', { p_question_id: q.id });
+                    if (!result.error) await removeQuestionImage(q.image_path);
+                    return result;
+                  })
+                }
               />
             </View>
           </Card>
@@ -174,6 +183,9 @@ export default function QuizScreen() {
         title={t.editor.deleteQuiz}
         confirmTitle={t.editor.deleteQuizConfirm}
         onConfirm={async () => {
+          // Images first: the storage policies check quiz ownership, which is gone after the delete.
+          const images = questions.map((q) => q.image_path).filter((p): p is string => !!p);
+          if (images.length) await supabase.storage.from(IMAGE_BUCKET).remove(images);
           const { error } = await supabase.from('quizzes').delete().eq('id', id);
           if (error) return setError(friendlyError(error));
           router.back();

@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Countdown, useSecondsLeft } from '@/components/countdown';
 import { JoinQr } from '@/components/join-qr';
 import { QuestionBody } from '@/components/question-body';
+import { QuestionImage } from '@/components/question-image';
 import { Scoreboard } from '@/components/scoreboard';
 import { TeamList } from '@/components/team-list';
 import { TeamStatus } from '@/components/team-status';
@@ -178,6 +179,7 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
             {t.common.questionOf(session.question_index, session.question_count)}
           </ThemedText>
           <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+          <QuestionImage path={question.image_path} height={300} />
           {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} />}
           {session.phase === 'locked' && isManualType(question.type) && (
             <ThemedText style={[styles.lead, { color: theme.primary }]}>{t.tv.grading}</ThemedText>

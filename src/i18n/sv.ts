@@ -10,6 +10,7 @@ export const sv = {
   decimal: ',' as ',' | '.',
 
   common: {
+    questionImage: 'Bild till frågan',
     back: 'Tillbaka',
     cancel: 'Avbryt',
     delete: 'Ta bort',
@@ -168,6 +169,12 @@ export const sv = {
     tugFilled: (n: number) => `${n} ${n === 1 ? 'fråga' : 'frågor'} ifyllda`,
     problemTug: 'Fyll i minst 3 frågor med svar.',
     problemTugAnswer: (n: number) => `Fråga ${n} saknar svar.`,
+    image: 'Bild (valfri)',
+    imageHint: 'Visas stort på storskärmen när frågan har startat. Lagen ser den inte i mobilen.',
+    pickImage: 'Välj bild',
+    replaceImage: 'Byt bild',
+    removeImage: 'Ta bort bild',
+    imageTooLarge: 'Bilden är för stor (max 10 MB).',
   },
 
   hints: {
@@ -210,6 +217,7 @@ export const sv = {
   play: {
     notInQuiz: 'Ni är inte med i det här quizet',
     toStart: 'Till start',
+    lookAtBigScreen: 'Titta på storskärmen – frågan har en bild.',
     waitingForStart: 'Väntar på att quizmastern startar quizet …',
     leave: 'Lämna quizet',
     locked: '✓ Svaret är låst!',
