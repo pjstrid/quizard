@@ -1,6 +1,16 @@
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+  ZoomIn,
+} from 'react-native-reanimated';
+import Svg, { Polygon } from 'react-native-svg';
 
 import { Chamfer } from '@/components/chamfer';
 import { TeamMarker } from '@/components/team-marker';
@@ -92,57 +102,216 @@ function outcomeLine(t: Strings, duel: TugDuel, teams: Team[]) {
 }
 
 // ---------------------------------------------------------------------------
-// The bar
+// The bar (#27): two batteries charged from a power plant in the middle
 // ---------------------------------------------------------------------------
 
+type Side = 'a' | 'b';
+type Sizes = { cell: number; plant: number; pole: number; cable: number; bolt: number; cut: number; pad: number; font: number };
+// The small bar must fit a phone (about 290 px inside the card), so it has less chrome.
+const SIZES: Record<'small' | 'large', Sizes> = {
+  small: { cell: 34, plant: 30, pole: 5, cable: 5, bolt: 10, cut: 5, pad: 2, font: 9 },
+  large: { cell: 58, plant: 56, pole: 10, cable: 20, bolt: 24, cut: 12, pad: 6, font: 16 },
+};
+const PULSE_MS = 450;
+
+/** A lightning bolt drawn with SVG, so it needs no icon font. */
+function Bolt({ size, color }: { size: number; color: string }) {
+  // The View keeps the bolt above a Chamfer's background on web.
+  return (
+    <View>
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Polygon points="13,2 4,14 11,14 10,22 20,9 13,9" fill={color} />
+      </Svg>
+    </View>
+  );
+}
+
+/** The blinking bolt next to the leading team's pole, like a phone that's charging. */
+function ChargingBolt({ show, size }: { show: boolean; size: number }) {
+  const theme = useTheme();
+  const blink = useSharedValue(1);
+  useEffect(() => {
+    blink.value = show ? withRepeat(withSequence(withTiming(1, { duration: 500 }), withTiming(0.3, { duration: 500 })), -1) : 1;
+  }, [show, blink]);
+  const style = useAnimatedStyle(() => ({ opacity: blink.value }));
+  return (
+    <Animated.View style={[{ width: size, alignItems: 'center' }, style]}>
+      {show && <Bolt size={size} color={theme.primary} />}
+    </Animated.View>
+  );
+}
+
 /**
- * The rope as an angular bar: three segments on each side of the center.
- * Segments fill in the leading team's color; the outer segment is the goal.
- * Each segment shows the points a team has when the rope reaches it (1–3).
+ * One battery cell. It fills in the team color after the energy pulse has
+ * arrived, empties at once when the rope moves back, and flashes white on
+ * every change. The points label sits at the outer end of the cell.
+ */
+function Cell({ side, step, filled, color, size, onLayout }: {
+  side: Side;
+  step: number;
+  filled: boolean;
+  color: string;
+  size: Sizes;
+  onLayout: (e: LayoutChangeEvent) => void;
+}) {
+  const theme = useTheme();
+  const t = useT();
+  const fill = useSharedValue(filled ? 1 : 0);
+  const flash = useSharedValue(0);
+  const first = useRef(true);
+
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    // Charging waits for the pulse to arrive; discharging starts right away.
+    const delay = filled ? PULSE_MS : 0;
+    fill.value = withDelay(delay, withTiming(filled ? 1 : 0, { duration: 150 }));
+    flash.value = withDelay(delay, withSequence(withTiming(1, { duration: 0 }), withTiming(0, { duration: 350 })));
+  }, [filled, fill, flash]);
+
+  const fillStyle = useAnimatedStyle(() => ({ opacity: fill.value }));
+  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value }));
+  const corners = side === 'a' ? 'tr-bl' : 'tl-br';
+  // Large cells put the label at the outer end; small ones only have room in the middle.
+  const large = size === SIZES.large;
+  const align = !large ? 'center' : side === 'a' ? 'flex-start' : 'flex-end';
+  const label = (labelColor: string) => (
+    <View style={[styles.segmentLabel, { alignItems: align, paddingHorizontal: large ? size.cut + 2 : 0 }]}>
+      <ThemedText display numberOfLines={1} style={{ fontSize: size.font, lineHeight: size.font * 1.25, fontWeight: 800, color: labelColor }}>
+        {t.common.points(step)}
+      </ThemedText>
+    </View>
+  );
+
+  return (
+    <Chamfer style={{ flex: 1 }} corners={corners} cut={size.cut} fill={theme.backgroundElement} stroke={theme.border} strokeWidth={1} onLayout={onLayout}>
+      {label(theme.textSecondary)}
+      {/* The dark copy of the label is only for looks; screen readers get the one above. */}
+      <Animated.View style={[StyleSheet.absoluteFill, fillStyle]} aria-hidden>
+        <Chamfer style={{ flex: 1 }} corners={corners} cut={size.cut} fill={color} />
+        {label(theme.onPrimary)}
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, flashStyle]} pointerEvents="none">
+        <Chamfer style={{ flex: 1 }} corners={corners} cut={size.cut} fill="#FFFFFF" />
+      </Animated.View>
+    </Chamfer>
+  );
+}
+
+/** "RED CHARGING · 2/3 · 2 PTS" – the battery level in words. */
+function statusLine(t: Strings, duel: TugDuel, teams: Team[]) {
+  if (duel.rope === 0) return t.tug.statusTie;
+  const team = teamName(teams, duel.rope < 0 ? duel.team_a : duel.team_b);
+  const steps = Math.abs(duel.rope);
+  return steps === 3 ? t.tug.statusFull(team) : t.tug.statusCharging(team, steps);
+}
+
+/**
+ * The rope as two batteries: each team's side is a chamfered shell with three
+ * cells (1–3 points) and a pole at the outer end. The power plant in the middle
+ * sends an energy pulse to the cell that fills, and takes it back when the rope
+ * moves towards the center. A full battery (3 steps) lights its pole.
  */
 export function TugBar({ duel, teams, large }: { duel: TugDuel; teams: Team[]; large?: boolean }) {
   const theme = useTheme();
   const t = useT();
+  const size = SIZES[large ? 'large' : 'small'];
   const teamA = teams.find((t) => t.id === duel.team_a);
   const teamB = teams.find((t) => t.id === duel.team_b);
-  const height = large ? 64 : 36;
-  const cut = large ? 16 : 9;
+  const colorA = teamA?.color ?? theme.textSecondary;
+  const colorB = teamB?.color ?? theme.textSecondary;
 
-  function segment(side: 'a' | 'b', step: number) {
-    const filled = side === 'a' ? -duel.rope >= step : duel.rope >= step;
-    const color = (side === 'a' ? teamA?.color : teamB?.color) ?? theme.textSecondary;
-    const corners = side === 'a' ? 'tr-bl' : 'tl-br';
-    const goal = step === 3;
+  // Where things are inside the bar row, for the pulse to travel between them.
+  // Cells are measured inside their shell, so the shell's x is added when read.
+  const layout = useRef<Record<string, { x: number; w: number; parent?: string }>>({});
+  const remember = (key: string, parent?: string) => (e: LayoutChangeEvent) => {
+    const { x, width } = e.nativeEvent.layout;
+    layout.current[key] = { x, w: width, parent };
+  };
+  const centerOf = (key: string) => {
+    const box = layout.current[key];
+    if (!box) return 0;
+    const parentX = box.parent ? layout.current[box.parent]?.x ?? 0 : 0;
+    return parentX + box.x + box.w / 2;
+  };
+
+  const pulseX = useSharedValue(0);
+  const pulseOpacity = useSharedValue(0);
+  const shellFlash = useSharedValue(0);
+  const previous = useRef({ id: duel.id, rope: duel.rope });
+
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = { id: duel.id, rope: duel.rope };
+    // A new duel or no move: nothing to animate.
+    if (before.id !== duel.id || before.rope === duel.rope) return;
+
+    const charging = Math.abs(duel.rope) > Math.abs(before.rope);
+    const rope = charging ? duel.rope : before.rope;
+    const cell = `${rope < 0 ? 'a' : 'b'}${Math.abs(rope)}`;
+    const [from, to] = charging ? ['plant', cell] : [cell, 'plant'];
+    pulseX.value = centerOf(from);
+    pulseX.value = withTiming(centerOf(to), { duration: PULSE_MS, easing: Easing.in(Easing.quad) });
+    pulseOpacity.value = withSequence(withTiming(1, { duration: 0 }), withDelay(PULSE_MS, withTiming(0, { duration: 0 })));
+    if (charging && Math.abs(duel.rope) === 3) {
+      // Fully charged: the shell flashes twice once the last cell is full.
+      shellFlash.value = withDelay(PULSE_MS, withSequence(
+        withTiming(1, { duration: 120 }), withTiming(0, { duration: 120 }),
+        withTiming(1, { duration: 120 }), withTiming(0, { duration: 120 }),
+      ));
+    }
+  }, [duel.id, duel.rope, pulseX, pulseOpacity, shellFlash]);
+
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: pulseOpacity.value, transform: [{ translateX: pulseX.value - size.pad * 1.5 }] }));
+  const shellFlashStyle = useAnimatedStyle(() => ({ opacity: shellFlash.value }));
+
+  function shell(side: Side) {
+    const charging = side === 'a' ? duel.rope < 0 : duel.rope > 0;
+    const color = side === 'a' ? colorA : colorB;
+    const steps = side === 'a' ? [3, 2, 1] : [1, 2, 3];
+    const full = Math.abs(duel.rope) === 3 && charging;
     return (
       <Chamfer
-        key={`${side}${step}`}
-        style={{ flex: 1, height }}
-        corners={corners}
-        cut={cut}
-        fill={theme.backgroundElement}
-        stroke={goal ? theme.text : theme.border}
-        strokeWidth={goal ? 2 : 1}>
-        {filled && (
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={StyleSheet.absoluteFill}>
-            <Chamfer style={{ flex: 1 }} corners={corners} cut={cut} fill={color} />
+        style={[styles.shell, { height: size.cell + size.pad * 2, padding: size.pad, gap: size.pad }]}
+        cut={size.cut + 3}
+        fill={theme.background}
+        stroke={charging ? color : theme.border}
+        strokeWidth={large ? 3 : 2}
+        onLayout={remember(`shell-${side}`)}>
+        {steps.map((step) => (
+          <Cell
+            key={step}
+            side={side}
+            step={step}
+            filled={side === 'a' ? -duel.rope >= step : duel.rope >= step}
+            color={color}
+            size={size}
+            onLayout={remember(`${side}${step}`, `shell-${side}`)}
+          />
+        ))}
+        {full && (
+          <Animated.View style={[StyleSheet.absoluteFill, shellFlashStyle]} pointerEvents="none">
+            <Chamfer style={{ flex: 1 }} cut={size.cut + 3} stroke="#FFFFFF" strokeWidth={large ? 3 : 2} />
           </Animated.View>
         )}
-        {/* Points at the outer end of the block, so everyone sees what the position is worth. */}
-        <View style={[styles.segmentLabel, { alignItems: side === 'a' ? 'flex-start' : 'flex-end', paddingHorizontal: cut + 2 }]}>
-          <ThemedText
-            display
-            style={{
-              fontSize: large ? 16 : 10,
-              lineHeight: large ? 20 : 13,
-              fontWeight: 800,
-              color: filled ? theme.onPrimary : theme.textSecondary,
-            }}>
-            {t.common.points(step)}
-          </ThemedText>
-        </View>
       </Chamfer>
     );
   }
+
+  function pole(side: Side) {
+    const lit = side === 'a' ? duel.rope === -3 : duel.rope === 3;
+    return (
+      <Chamfer
+        style={{ width: size.pole, height: size.cell * 0.45 }}
+        cut={size.pole / 3}
+        fill={lit ? (side === 'a' ? colorA : colorB) : theme.border}
+      />
+    );
+  }
+
+  const cable = <View style={{ width: size.cable, height: large ? 4 : 3, backgroundColor: theme.border }} />;
 
   return (
     <View style={{ gap: Spacing.two }} accessibilityLabel={`${teamA?.name ?? ''} ${duel.rope} ${teamB?.name ?? ''}`}>
@@ -150,15 +319,32 @@ export function TugBar({ duel, teams, large }: { duel: TugDuel; teams: Team[]; l
         <TeamName team={teamA} large={large} leading={duel.rope < 0} />
         <TeamName team={teamB} large={large} leading={duel.rope > 0} right />
       </View>
-      <View style={[styles.bar, { gap: large ? Spacing.two : Spacing.one }]}>
-        {segment('a', 3)}
-        {segment('a', 2)}
-        {segment('a', 1)}
-        <View style={[styles.center, { height: height + (large ? 24 : 12), backgroundColor: theme.primary }]} />
-        {segment('b', 1)}
-        {segment('b', 2)}
-        {segment('b', 3)}
+      <View style={styles.bar}>
+        <ChargingBolt show={duel.rope < 0} size={size.bolt} />
+        {pole('a')}
+        {shell('a')}
+        {cable}
+        <Chamfer
+          style={[styles.plant, { width: size.plant, height: size.plant }]}
+          cut={size.cut}
+          fill={theme.background}
+          stroke={theme.primary}
+          strokeWidth={large ? 3 : 2}
+          onLayout={remember('plant')}>
+          <Bolt size={size.plant * 0.55} color={theme.primary} />
+        </Chamfer>
+        {cable}
+        {shell('b')}
+        {pole('b')}
+        <ChargingBolt show={duel.rope > 0} size={size.bolt} />
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.pulse, { width: size.pad * 3, height: size.pad * 3, marginTop: -size.pad * 1.5, backgroundColor: theme.primary }, pulseStyle]}
+        />
       </View>
+      <ThemedText type="label" style={[styles.centerText, { color: theme.primary }, large && { fontSize: 18, lineHeight: 24 }]}>
+        {statusLine(t, duel, teams)}
+      </ThemedText>
     </View>
   );
 }
@@ -505,7 +691,9 @@ const styles = StyleSheet.create({
   names: { flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three },
   teamName: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, flexShrink: 1 },
   bar: { flexDirection: 'row', alignItems: 'center' },
-  center: { width: 6 },
+  shell: { flex: 1, flexDirection: 'row' },
+  plant: { alignItems: 'center', justifyContent: 'center' },
+  pulse: { position: 'absolute', left: 0, top: '50%' },
   segmentLabel: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center' },
   row: { flexDirection: 'row', gap: Spacing.two },
   centerText: { textAlign: 'center' },

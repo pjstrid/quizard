@@ -18,6 +18,8 @@ type Props = {
   accent?: string;
   /** Soft colored glow around the shape (where the platform supports `filter`). */
   glow?: string;
+  /** Also told about the size, e.g. to place things relative to the box. */
+  onLayout?: (e: LayoutChangeEvent) => void;
 };
 
 function points(w: number, h: number, c: number, inset: number, corners: Corners) {
@@ -48,10 +50,12 @@ export function Chamfer({
   strokeWidth = 1.5,
   accent,
   glow,
+  onLayout: onLayoutProp,
 }: Props) {
   const [size, setSize] = useState({ w: 0, h: 0 });
 
   function onLayout(e: LayoutChangeEvent) {
+    onLayoutProp?.(e);
     const { width, height } = e.nativeEvent.layout;
     if (width !== size.w || height !== size.h) setSize({ w: width, h: height });
   }
