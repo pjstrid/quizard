@@ -121,6 +121,7 @@ export const en: Strings = {
     free_text: 'Free text',
     list_timed: 'List',
     tug_of_war: 'Tug of war',
+    unique_answer: 'Unique answer',
   },
 
   form: {
@@ -184,6 +185,7 @@ export const en: Strings = {
     closest: 'Guess a number. Closest to the right answer wins.',
     fields: (n) => `Write ${n} answers`,
     list: 'Write as many answers as you can before time runs out.',
+    unique: 'One single answer. The rarer it is, the more points – but it has to be in the key.',
   },
 
   answer: {
@@ -299,6 +301,25 @@ export const en: Strings = {
     grading: 'The quizmaster is grading …',
     lockedAnswers: (locked, total) => `Locked answers ${locked} / ${total}`,
     qrLabel: (code) => `QR code to join with the code ${code}`,
+  },
+
+  unique: {
+    tiers: ['Obvious', 'Known', 'Tricky', 'Deep dive', 'One in a million'],
+    tier: (points, name) => `${points} p · ${name}`,
+    traps: 'Traps · 0 p',
+    trapsHint: 'Answers that sound right but are wrong. They are shown with the key, for the laughs.',
+    keyHint: 'One answer per line. Teams score the tier their answer is in.',
+    aiTip: 'Tip: paste your full list into an AI assistant and ask it to sort the answers into five tiers by how well-known they are.',
+    placeholder: 'One answer per line',
+    problemKey: 'Add at least one accepted answer.',
+    outside: 'Not in the key',
+    rejected: 'Rejected',
+    trap: 'Trap!',
+    resultTier: (name, points) => `${name}! +${points}`,
+    resultTrap: 'A trap! No points',
+    resultMiss: 'Not in the key',
+    setTier: (answer, points) => `Give ${answer} ${points} points`,
+    gradingTitle: 'Grading · pick the tier for each answer, ✗ scores 0',
   },
 
   tug: {

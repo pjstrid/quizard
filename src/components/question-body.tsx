@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { ChoiceList } from '@/components/choice-list';
 import { ThemedText } from '@/components/themed-text';
 import { Card } from '@/components/ui';
+import { UniqueKeyView } from '@/components/unique-answer';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
 import {
@@ -17,8 +18,9 @@ import {
   type ChoiceConfig,
   type ManualKey,
   type TugKey,
+  type UniquePayload,
 } from '@/lib/question-types';
-import type { Question } from '@/lib/types';
+import type { Answer, Question, Team } from '@/lib/types';
 
 type Props = {
   question: Question;
@@ -29,12 +31,15 @@ type Props = {
   large?: boolean;
   /** Hide the type hint (e.g. in the quiz editor list). */
   hideHint?: boolean;
-  /** Manual types: accepted/rejected per entry, shown after reveal. */
-  grading?: boolean[] | null;
+  /** Manual types: accepted/rejected per entry (a tier for unique_answer), shown after reveal. */
+  grading?: (boolean | number)[] | null;
+  /** Unique answer after the reveal: shows which teams gave which answer in the key. */
+  answers?: Answer[];
+  teams?: Team[];
 };
 
 /** Read-only view of a question: options or numeric answers, with the correct answer when given. */
-export function QuestionBody({ question, answerKey, payload, large, hideHint, grading }: Props) {
+export function QuestionBody({ question, answerKey, payload, large, hideHint, grading, answers, teams }: Props) {
   const theme = useTheme();
   const t = useT();
   const hint = hideHint ? null : typeHint(t, question);
@@ -52,6 +57,30 @@ export function QuestionBody({ question, answerKey, payload, large, hideHint, gr
           </ThemedText>
         ))}
       </Card>
+    );
+  }
+
+  if (question.type === 'unique_answer') {
+    const tier = typeof grading?.[0] === 'number' ? grading[0] : null;
+    return (
+      <View style={{ gap: 8 }}>
+        {hint && <ThemedText themeColor="textSecondary">{hint}</ThemedText>}
+        {payload != null && (
+          <Card>
+            <ThemedText type="label">{t.common.yourAnswer}</ThemedText>
+            <ThemedText
+              style={{
+                fontSize: large ? 22 : 18,
+                fontWeight: 700,
+                color: tier === null ? theme.text : tier > 0 ? theme.success : theme.danger,
+              }}>
+              {tier === null ? '' : tier > 0 ? '✓ ' : '✗ '}
+              {(payload as UniquePayload).answer}
+            </ThemedText>
+          </Card>
+        )}
+        {answerKey != null && <UniqueKeyView answerKey={answerKey} answers={answers} teams={teams} large={large} />}
+      </View>
     );
   }
 

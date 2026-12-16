@@ -197,7 +197,13 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
       <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
       {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} waiting={waiting} />}
 
-      <QuestionBody large question={question} answerKey={revealed || peek ? answerKey : null} />
+      <QuestionBody
+        large
+        question={question}
+        answerKey={revealed || peek ? answerKey : null}
+        answers={revealed ? answers : undefined}
+        teams={teams}
+      />
       {!revealed && (
         <Button
           title={peek ? t.host.hideKey : t.host.peekKey}

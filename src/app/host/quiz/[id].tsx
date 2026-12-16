@@ -136,8 +136,8 @@ export default function QuizScreen() {
           <Card key={q.id}>
             <ThemedText type="label">
               {t.editor.questionHeader(i + 1)} · {t.types[q.type]}
-              {/* A tug of war scores 1–3 points by rope position instead. */}
-              {q.type === 'tug_of_war' ? '' : ` · ${t.common.points(q.points)}`}
+              {/* A tug of war scores by rope position and a unique answer by tier instead. */}
+              {q.type === 'tug_of_war' || q.type === 'unique_answer' ? '' : ` · ${t.common.points(q.points)}`}
               {q.time_limit_s ? ` · ${t.common.seconds(q.time_limit_s)}` : ''}
               {q.time_limit_s && q.manual_timer ? ` · ${t.editor.manualTimer}` : ''}
             </ThemedText>

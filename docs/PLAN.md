@@ -36,6 +36,7 @@ One thing to keep in mind: `postgres_changes` checks RLS per subscriber. For a f
 | `free_text` | Free text, 1–4 answers | `{fields: 1–4}` / `{answers: [...]}` (optional) / `{answers: [...]}` | manual: points per accepted field |
 | `list_timed` | List as many as you can (needs `time_limit_s`) | `{}` / `{answers: [...]}` (optional) / `{items: [...]}` | manual: points per accepted item, auto-submitted when time is up |
 | `tug_of_war` | Tug of war: buzzer duels between two teams (2, 4 or 6 teams) | `{}` / `{questions: [{prompt, answer}, 3–60]}` / no payload: teams buzz with `tug_buzz()` and answer out loud | manual: the QM judges right/wrong, the rope moves one step; ±3, 10 questions or an empty pool ends a duel. The team with the rope on its side scores 1 point per step (1–3), a centred rope is a draw. `points` is not used. Live state in `tug_duels` |
+| `unique_answer` | Unique answer: one answer per team, rarer answers score more | `{}` / `{tiers: {"1"…"5": [answers]}, traps: [answers]}` / `{answer}` | manual: an answer matching the key (case-insensitive) is suggested with its tier, the QM can set any tier 0–5 by hand. Points = the tier (`grading` holds `[tier]`). `points` is not used |
 
 Correct answers live in a **separate table** (`question_keys`) that only the QM can read before the reveal. Otherwise a team could read the answer key straight from the database.
 
@@ -88,6 +89,8 @@ Team phone ──submit_answer RPC (lock in)──► Postgres
 9. ✅ **Apple TV via AirPlay** (#8): a second iPhone/iPad/Mac shows the big screen and mirrors it. The big screen scales to any window, turns to landscape and keeps the device awake. Chromecast and a native AirPlay second screen need a development build and are left for later.
 10. ✅ **Tug of war** (#20): a buzzer duel template. Pairs are drawn at random, buzzers open 3 s after a question, the quizmaster judges answers given out loud and moves on by hand.
 11. ✅ **Question images** (#24): multiple choice, several right, 50/50 and free text can have an image, uploaded with `expo-image-picker` to a private Supabase Storage bucket. Only the big screen shows it, once the question has started; team phones say "look at the big screen". Storage policies let only the quiz owner and paired displays download it (signed URLs).
+12. ✅ **Manual timer start** (#29): a timed question can wait for the quizmaster to start the clock.
+13. ✅ **Unique answer** (#31): one answer per team against a key in five tiers (1–5 points) plus traps. The big screen shows the key tier by tier with team markers.
 
 Hosting: the web app can be deployed to Vercel (`vercel.json`, see the README). Supabase stays the backend.
 

@@ -21,6 +21,9 @@ export type FreeTextConfig = { fields: number };
 export type ManualKey = { answers: string[] };
 export type FreeTextPayload = { answers: string[] };
 export type ListPayload = { items: string[] };
+/** Unique answer: accepted answers per tier (1–5 points) and traps (0 points). */
+export type UniqueKey = { tiers: Partial<Record<'1' | '2' | '3' | '4' | '5', string[]>>; traps?: string[] };
+export type UniquePayload = { answer: string };
 /** Tug of war: the sub-question pool, hidden from teams like every key. */
 export type TugKey = { questions: { prompt: string; answer: string }[] };
 
@@ -30,7 +33,8 @@ export type AnswerPayload =
   | RangePayload
   | ClosestPayload
   | FreeTextPayload
-  | ListPayload;
+  | ListPayload
+  | UniquePayload;
 
 /** Question templates in the order the quizmaster sees them. Labels live in the translations (`t.types`). */
 export const CREATABLE_TYPES: QuestionType[] = [
@@ -41,6 +45,7 @@ export const CREATABLE_TYPES: QuestionType[] = [
   'closest',
   'free_text',
   'list_timed',
+  'unique_answer',
   'tug_of_war',
 ];
 
@@ -52,13 +57,37 @@ export const isChoiceType = (type: QuestionType) =>
 export const isNumericType = (type: QuestionType) => type === 'range' || type === 'closest';
 
 /** Types the quizmaster grades by hand (with a suggestion from the key). */
-export const isManualType = (type: QuestionType) => type === 'free_text' || type === 'list_timed';
+export const isManualType = (type: QuestionType) =>
+  type === 'free_text' || type === 'list_timed' || type === 'unique_answer';
+
+/** The five tiers of a unique answer, worth 1–5 points. */
+export const TIERS = [1, 2, 3, 4, 5] as const;
+
+const normalize = (text: string) => text.trim().toLowerCase();
+
+/** Same answer, ignoring case and surrounding spaces (like the database). */
+export const sameAnswer = (a: string, b: string) => normalize(a) === normalize(b);
+
+/** The key answers of one tier. */
+export const tierAnswers = (key: UniqueKey | null | undefined, tier: number) =>
+  key?.tiers?.[String(tier) as '1'] ?? [];
+
+/** Where a text sits in the key: its tier (1–5), 'trap', or null when it isn't there. Same matching as the database. */
+export function uniqueMatch(key: UniqueKey | null | undefined, text: string): number | 'trap' | null {
+  const norm = normalize(text);
+  for (const tier of TIERS) {
+    if (tierAnswers(key, tier).some((a) => normalize(a) === norm)) return tier;
+  }
+  if ((key?.traps ?? []).some((a) => normalize(a) === norm)) return 'trap';
+  return null;
+}
 
 /** The submitted texts of a manual answer: free_text fields or list items. */
 export function manualEntries(question: Question, payload: unknown): string[] {
   if (!payload) return [];
   if (question.type === 'free_text') return (payload as FreeTextPayload).answers ?? [];
   if (question.type === 'list_timed') return (payload as ListPayload).items ?? [];
+  if (question.type === 'unique_answer') return [(payload as UniquePayload).answer ?? ''];
   return [];
 }
 
@@ -77,6 +106,8 @@ export function typeHint(t: Strings, question: Question): string | null {
     }
     case 'list_timed':
       return t.hints.list;
+    case 'unique_answer':
+      return t.hints.unique;
     default:
       return null;
   }
@@ -144,6 +175,7 @@ export function describeAnswer(t: Strings, question: Question, payload: unknown)
     return `${formatNumber(t, low)}–${formatNumber(t, high, unit)}`;
   }
   if (question.type === 'closest') return formatNumber(t, (payload as ClosestPayload).value, unit);
+  if (question.type === 'unique_answer') return (payload as UniquePayload).answer;
   if (question.type === 'free_text') {
     const texts = manualEntries(question, payload).filter((t) => t.trim());
     return texts.length ? texts.join(', ') : t.common.empty;
@@ -182,6 +214,12 @@ export function resultText(
     if (low <= value && value <= high) return { text: t.result.narrowerWon, tone: 'neutral' };
   }
   if (!won && question.type === 'closest') return { text: t.result.someoneCloser, tone: 'danger' };
+  // Unique answer: the points are the tier.
+  if (question.type === 'unique_answer') {
+    if (won) return { text: t.unique.resultTier(t.unique.tiers[(points ?? 1) - 1], points ?? 0), tone: 'success' };
+    const trap = uniqueMatch(key as UniqueKey, (payload as UniquePayload).answer) === 'trap';
+    return { text: trap ? t.unique.resultTrap : t.unique.resultMiss, tone: 'danger' };
+  }
   // Manual types: points = accepted entries × question points.
   const accepted = Math.round((points ?? 0) / (question.points || 1));
   if (question.type === 'list_timed') {

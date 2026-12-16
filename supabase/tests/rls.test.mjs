@@ -677,6 +677,79 @@ await expect('owner turns the manual start off again', () => setTimer(QM, false,
 await expect('the helper is not callable', () => as(QM, false, `select question_timer_start($1, 1)`, [quizM.id]), err(/permission denied/));
 
 // ---------------------------------------------------------------------------
+// Unique answer (#31): one answer per team, the tier of the answer is its points
+// ---------------------------------------------------------------------------
+
+const quizU = (await as(QM, false, `insert into quizzes (title) values ('Unikt svar') returning *`)).rows[0];
+const uniqueKey = {
+  tiers: { 1: ['Sverige', 'Brasilien'], 2: ['Norge'], 3: ['Skottland'], 4: ['Qatar'], 5: ['Kap Verde', 'Curaçao'] },
+  traps: ['Italien'],
+};
+const createU = (answer, config = {}) =>
+  as(QM, false, `select * from create_question($1, 'unique_answer', 'Nämn ett VM-lag', $2, $3)`, [quizU.id, JSON.stringify(config), JSON.stringify(answer)]);
+
+await expect('unique: tiers must be an object', () => createU({ tiers: [], traps: [] }), err(/invalid_answer_key/));
+await expect('unique: only tiers 1–5', () => createU({ tiers: { 6: ['X'] }, traps: [] }), err(/invalid_answer_key/));
+await expect('unique: tier answers must be non-empty strings', () => createU({ tiers: { 1: [' '] }, traps: [] }), err(/invalid_answer_key/));
+await expect('unique: needs at least one accepted answer', () => createU({ tiers: {}, traps: ['Italien'] }), err(/invalid_answer_key/));
+await expect('unique: traps must be strings', () => createU({ tiers: { 1: ['A'] }, traps: [1] }), err(/invalid_answer_key/));
+await expect('create unique_answer', () => createU(uniqueKey), rows(1));
+await createU({ tiers: { 1: ['Röd'] }, traps: [] });
+
+const sU = (await as(QM, false, `insert into game_sessions (quiz_id) values ($1) returning *`, [quizU.id])).rows[0];
+await as(T1, true, `select * from join_session($1, 'Ett')`, [sU.join_code]);
+await as(T2, true, `select * from join_session($1, 'Två')`, [sU.join_code]);
+await as(OUT, true, `select * from join_session($1, 'Tre')`, [sU.join_code]);
+await as(OTHER, false, `select * from join_session($1, 'Fyra')`, [sU.join_code]);
+await rpc(QM, false, 'start_quiz', sU.id);
+
+const answerU = (sub, payload) => as(sub, sub !== OTHER, `select * from submit_answer($1, $2)`, [sU.id, JSON.stringify(payload)]);
+const stateU = async () => {
+  const r = await as(QM, false, `select t.name, a.points, a.grading from answers a join teams t on t.id = a.team_id
+     join questions q on q.id = a.question_id join game_sessions gs on gs.id = a.session_id
+     where a.session_id = $1 and q.position = gs.current_position order by t.name`, [sU.id]);
+  return Object.fromEntries(r.rows.map((x) => [x.name, [x.points, x.grading]]));
+};
+const answerIdU = async (teamName) =>
+  (await as(QM, false, `select a.id from answers a join teams t on t.id = a.team_id where a.session_id = $1 and t.name = $2`, [sU.id, teamName])).rows[0].id;
+
+await expect('unique: the answer must be a string', () => answerU(T1, { answer: 5 }), err(/invalid_answer/));
+await expect('unique: the answer cannot be empty', () => answerU(T1, { answer: '  ' }), err(/invalid_answer/));
+await expect('unique: only one answer (a list is rejected)', () => answerU(T1, { items: ['Sverige', 'Norge'] }), err(/invalid_answer/));
+const uniqueQ = (await db.query(`select id from questions where quiz_id = $1 order by position limit 1`, [quizU.id])).rows[0].id;
+const uniqueKeyRows = () => as(T1, true, `select * from question_keys where question_id = $1`, [uniqueQ]);
+await expect('a team cannot read the key before the reveal', uniqueKeyRows, rows(0));
+await answerU(T1, { answer: ' kap verde' });
+await answerU(T2, { answer: 'Sverige' });
+await answerU(OUT, { answer: 'Italien' });
+await answerU(OTHER, { answer: 'Holland' });
+await expect('a team answers only once', () => answerU(T1, { answer: 'Norge' }), err(/already_locked/));
+await rpc(QM, false, 'close_answers', sU.id);
+await expect('close suggests the tier from the key (case-insensitive), traps and misses get 0', stateU,
+  same({ Ett: [5, [5]], 'Två': [1, [1]], Tre: [0, [0]], Fyra: [0, [0]] }));
+const fyraId = await answerIdU('Fyra');
+await expect('team cannot grade', () => grade(T1, true, fyraId, [5]), err(/not_session_host/));
+await expect('grading is one tier', () => grade(QM, false, fyraId, [1, 1]), err(/invalid_grading/));
+await expect('a tier is 0–5', () => grade(QM, false, fyraId, [6]), err(/invalid_grading/));
+await expect('a tier is a whole number', () => grade(QM, false, fyraId, [2.5]), err(/invalid_grading/));
+await expect('booleans are not tiers', () => grade(QM, false, fyraId, [true]), err(/invalid_grading/));
+await expect('host accepts a variant as a 1-pointer', () => grade(QM, false, fyraId, [1]), (r) => r?.rows[0]?.points === 1);
+await rpc(QM, false, 'reveal_question', sU.id);
+await expect('reveal keeps the grading and scores the tier (questions.points is not used)', stateU,
+  same({ Ett: [5, [5]], 'Två': [1, [1]], Tre: [0, [0]], Fyra: [1, [1]] }));
+await expect('a team reads the key after the reveal', uniqueKeyRows, rows(1));
+await expect('host corrects a tier after the reveal', async () => grade(QM, false, await answerIdU('Tre'), [2]), (r) => r?.rows[0]?.points === 2);
+await rpc(QM, false, 'next_question', sU.id);
+await answerU(T1, { answer: 'röd' });
+await rpc(QM, false, 'reveal_question', sU.id);
+await expect('reveal straight from the question phase applies the suggestion', stateU, same({ Ett: [1, [1]] }));
+await expect('scoreboard sums the tiers', async () => {
+  const r = await as(T2, true, `select * from get_scoreboard($1)`, [sU.id]);
+  return Object.fromEntries(r.rows.map((x) => [x.name, x.score]));
+}, same({ Ett: 6, 'Två': 1, Tre: 2, Fyra: 1 }));
+await rpc(QM, false, 'finish_quiz', sU.id);
+
+// ---------------------------------------------------------------------------
 // Keep-alive: the publishable key (role anon) may ping, nothing else
 // ---------------------------------------------------------------------------
 
