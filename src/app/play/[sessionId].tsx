@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
 
 import { AnswerInput } from '@/components/answer-input';
-import { Countdown, useSecondsLeft } from '@/components/countdown';
+import { Countdown, isTimerWaiting, useSecondsLeft } from '@/components/countdown';
 import { QuestionBody } from '@/components/question-body';
 import { Scoreboard } from '@/components/scoreboard';
 import { TeamList } from '@/components/team-list';
@@ -126,8 +126,9 @@ function AnswerArea({
   const revealed = session.phase === 'reveal';
   const secondsLeft = useSecondsLeft(revealed ? null : session.phase_started_at, question.time_limit_s);
   const timeUp = secondsLeft === 0;
+  const waiting = isTimerWaiting(session, question);
   // A list stays mounted when time is up so it can auto-submit what the team wrote.
-  const canAnswer = !revealed && !myAnswer && (!timeUp || question.type === 'list_timed');
+  const canAnswer = !revealed && !myAnswer && !waiting && (!timeUp || question.type === 'list_timed');
 
   async function lockIn(payload: AnswerPayload) {
     setError(null);
@@ -139,7 +140,13 @@ function AnswerArea({
 
   return (
     <>
-      {!revealed && !myAnswer && <Countdown secondsLeft={secondsLeft} />}
+      {!revealed && !myAnswer && <Countdown secondsLeft={secondsLeft} waiting={waiting} />}
+
+      {waiting && (
+        <ThemedText themeColor="textSecondary" style={styles.center}>
+          {t.play.timerSoon}
+        </ThemedText>
+      )}
 
       {canAnswer ? (
         <>

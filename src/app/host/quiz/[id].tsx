@@ -139,6 +139,7 @@ export default function QuizScreen() {
               {/* A tug of war scores 1–3 points by rope position instead. */}
               {q.type === 'tug_of_war' ? '' : ` · ${t.common.points(q.points)}`}
               {q.time_limit_s ? ` · ${t.common.seconds(q.time_limit_s)}` : ''}
+              {q.time_limit_s && q.manual_timer ? ` · ${t.editor.manualTimer}` : ''}
             </ThemedText>
             <ThemedText style={styles.prompt}>{q.prompt}</ThemedText>
             <QuestionImage path={q.image_path} height={140} />

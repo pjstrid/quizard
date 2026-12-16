@@ -100,6 +100,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const [listKey, setListKey] = useState(initial?.listKey ?? '');
   const [tugRows, setTugRows] = useState<TugRow[]>(initial?.tugRows ?? emptyTugRows(TUG_BATCH));
   const [timeLimit, setTimeLimit] = useState<number | null>(question ? question.time_limit_s : 30);
+  const [manualTimer, setManualTimer] = useState(question?.manual_timer ?? false);
   const [points, setPoints] = useState(question?.points ?? 1);
   // The saved image to keep (null once removed), and a newly picked one that is uploaded on save.
   const [imagePath, setImagePath] = useState<string | null>(question?.image_path ?? null);
@@ -217,6 +218,19 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       setBusy(false);
       await removeQuestionImage(uploadedPath);
       return setError(friendlyError(error));
+    }
+
+    // Only a timed question can wait for the host to start its timer.
+    const manual = !isTug && timeLimit !== null && manualTimer;
+    if (manual !== (question?.manual_timer ?? false)) {
+      const { error: timerError } = await supabase.rpc('set_question_timer', {
+        p_question_id: (data as Question).id,
+        p_manual: manual,
+      });
+      if (timerError) {
+        setBusy(false);
+        return setError(friendlyError(timerError));
+      }
     }
 
     // Other templates have no image, so switching to one drops it.
@@ -442,6 +456,20 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
             value={String(timeLimit)}
             onChange={(k) => setTimeLimit(k === 'null' ? null : Number(k))}
           />
+          {timeLimit !== null && (
+            <>
+              <ThemedText type="label">{t.form.timerStart}</ThemedText>
+              <Chips
+                items={[
+                  { key: 'auto', label: t.form.timerStartAuto },
+                  { key: 'manual', label: t.form.timerStartManual },
+                ]}
+                value={manualTimer ? 'manual' : 'auto'}
+                onChange={(k) => setManualTimer(k === 'manual')}
+              />
+              {manualTimer && <ThemedText themeColor="textSecondary">{t.form.timerStartHint}</ThemedText>}
+            </>
+          )}
         </>
       )}
 
