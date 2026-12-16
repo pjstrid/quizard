@@ -54,6 +54,8 @@ export type Question = {
   prompt: string;
   config: Record<string, unknown>; // see src/lib/question-types.ts
   time_limit_s: number | null;
+  /** The host starts the timer with a button instead of it starting at once (#29). */
+  manual_timer: boolean;
   points: number;
   /** Path in the private "question-images" bucket (classic templates only). */
   image_path: string | null;

@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
-import { Countdown, useSecondsLeft } from '@/components/countdown';
+import { Countdown, isTimerWaiting, useSecondsLeft } from '@/components/countdown';
 import { JoinQr } from '@/components/join-qr';
 import { QuestionBody } from '@/components/question-body';
 import { QuestionImage } from '@/components/question-image';
@@ -180,7 +180,7 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
           </ThemedText>
           <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
           <QuestionImage path={question.image_path} height={300} />
-          {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} />}
+          {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} waiting={isTimerWaiting(session, question)} />}
           {session.phase === 'locked' && isManualType(question.type) && (
             <ThemedText style={[styles.lead, { color: theme.primary }]}>{t.tv.grading}</ThemedText>
           )}

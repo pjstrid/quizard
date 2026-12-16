@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { Countdown, useSecondsLeft } from '@/components/countdown';
+import { Countdown, isTimerWaiting, useSecondsLeft } from '@/components/countdown';
 import { DisplayPairing } from '@/components/display-pairing';
 import { GradingPanel } from '@/components/grading-panel';
 import { JoinQr } from '@/components/join-qr';
@@ -22,7 +22,7 @@ import { isManualType } from '@/lib/question-types';
 import { friendlyError, supabase } from '@/lib/supabase';
 import type { GameSession, Team } from '@/lib/types';
 
-type HostRpc = 'start_quiz' | 'close_answers' | 'reveal_question' | 'next_question' | 'finish_quiz';
+type HostRpc = 'start_quiz' | 'start_timer' | 'close_answers' | 'reveal_question' | 'next_question' | 'finish_quiz';
 
 /**
  * The quizmaster's game view (the "remote control"): lobby → questions →
@@ -151,6 +151,7 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
   const secondsLeft = useSecondsLeft(session.phase === 'question' ? session.phase_started_at : null, question?.time_limit_s ?? null);
 
   const revealed = session.phase === 'reveal';
+  const waiting = isTimerWaiting(session, question);
   const manual = question ? isManualType(question.type) : false;
   const grading = manual && (session.phase === 'locked' || revealed);
   const isLast = session.question_index === session.question_count;
@@ -194,7 +195,7 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
         {t.common.questionOf(session.question_index, session.question_count)}
       </ThemedText>
       <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
-      {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} />}
+      {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} waiting={waiting} />}
 
       <QuestionBody large question={question} answerKey={revealed || peek ? answerKey : null} />
       {!revealed && (
@@ -240,6 +241,8 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
           onPress={() => run('next_question')}
           loading={busy === 'next_question'}
         />
+      ) : waiting ? (
+        <Button title={t.host.startTimer} onPress={() => run('start_timer')} loading={busy === 'start_timer'} />
       ) : manual && session.phase === 'question' ? (
         <Button title={t.host.closeAndGrade} onPress={() => run('close_answers')} loading={busy === 'close_answers'} />
       ) : (

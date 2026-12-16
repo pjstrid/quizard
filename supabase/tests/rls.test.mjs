@@ -634,6 +634,49 @@ await rpc(QM, false, 'finish_quiz', sI.id);
 await expect('owner deletes an image', () => as(QM, false, `delete from storage.objects where name = $1 returning name`, [img2]), rows(1));
 
 // ---------------------------------------------------------------------------
+// Manual timer start (#29): the countdown waits until the host starts it
+// ---------------------------------------------------------------------------
+
+const quizM = (await as(QM, false, `insert into quizzes (title) values ('Starta tiden') returning *`)).rows[0];
+const timed = async (prompt, timeLimit) =>
+  (await as(QM, false, `select * from create_question($1, 'single_choice', $2, $3, $4, $5)`, [
+    quizM.id, prompt, JSON.stringify({ options: ['A', 'B', 'C'] }), JSON.stringify({ correct: 0 }), timeLimit,
+  ])).rows[0];
+const qm1 = await timed('Manuell start', 20);
+const qm2 = await timed('Utan tid', null);
+const qm3 = await timed('Automatisk start', 20);
+const setTimer = (sub, anon, questionId, manual) => rpc(sub, anon, 'set_question_timer', questionId, manual);
+const timerStart = async (id) => (await db.query(`select phase_started_at from game_sessions where id = $1`, [id])).rows[0].phase_started_at;
+
+await expect('owner sets a timed question to start manually', () => setTimer(QM, false, qm1.id, true), (r) => r?.rows[0]?.manual_timer === true);
+await expect('a question without a time limit cannot start manually', () => setTimer(QM, false, qm2.id, true), err(/no_time_limit/));
+await expect('another user cannot change the timer setting', () => setTimer(OTHER, false, qm1.id, false), err(/not_quiz_owner/));
+await expect('a team cannot change the timer setting', () => setTimer(T1, true, qm1.id, false), err(/not_quiz_owner/));
+
+const sM = (await as(QM, false, `insert into game_sessions (quiz_id) values ($1) returning *`, [quizM.id])).rows[0];
+await as(T1, true, `select * from join_session($1, 'Tidslaget')`, [sM.join_code]);
+await rpc(QM, false, 'start_quiz', sM.id);
+const answerM = () => rpc(T1, true, 'submit_answer', sM.id, JSON.stringify({ choice: 0 }));
+await expect('manual question: the timer waits for the host', () => timerStart(sM.id), (r) => r === null);
+await expect('no answers before the timer starts', answerM, err(/timer_not_started/));
+await expect('a team cannot start the timer', () => rpc(T1, true, 'start_timer', sM.id), err(/not_session_host/));
+await expect('another user cannot start the timer', () => rpc(OTHER, false, 'start_timer', sM.id), err(/not_session_host/));
+await expect('host starts the timer', () => rpc(QM, false, 'start_timer', sM.id), (r) => r?.rows[0]?.phase_started_at !== null);
+await expect('the timer only starts once', () => rpc(QM, false, 'start_timer', sM.id), err(/invalid_state/));
+await expect('teams answer once the timer runs', answerM, rows(1));
+await expect('no timer changes while the quiz is played', () => setTimer(QM, false, qm1.id, false), err(/quiz_in_play/));
+await rpc(QM, false, 'reveal_question', sM.id);
+await rpc(QM, false, 'next_question', sM.id);
+await expect('question without a time limit: shown as before', () => timerStart(sM.id), (r) => r !== null);
+await expect('nothing to start without a time limit', () => rpc(QM, false, 'start_timer', sM.id), err(/invalid_state/));
+await rpc(QM, false, 'reveal_question', sM.id);
+await rpc(QM, false, 'next_question', sM.id);
+await expect('timed question with automatic start: starts at once', () => timerStart(sM.id), (r) => r !== null);
+await rpc(QM, false, 'finish_quiz', sM.id);
+await expect('owner turns the manual start off again', () => setTimer(QM, false, qm1.id, false), (r) => r?.rows[0]?.manual_timer === false);
+await expect('the helper is not callable', () => as(QM, false, `select question_timer_start($1, 1)`, [quizM.id]), err(/permission denied/));
+
+// ---------------------------------------------------------------------------
 // Keep-alive: the publishable key (role anon) may ping, nothing else
 // ---------------------------------------------------------------------------
 

@@ -3,6 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 import { ThemedText } from '@/components/themed-text';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
+import type { GameSession, Question } from '@/lib/types';
+
+/** A timed question whose timer the host has not started yet (#29). */
+export function isTimerWaiting(session: GameSession, question: Question | null) {
+  return session.phase === 'question' && !!question?.time_limit_s && !session.phase_started_at;
+}
 
 /**
  * Seconds left of a question's time limit, counted from the shared
@@ -39,9 +45,16 @@ export function useSecondsLeft(startedAt: string | null, limitSeconds: number | 
   return Math.max(0, Math.ceil((endsAt - now) / 1000));
 }
 
-export function Countdown({ secondsLeft }: { secondsLeft: number | null }) {
+export function Countdown({ secondsLeft, waiting }: { secondsLeft: number | null; waiting?: boolean }) {
   const theme = useTheme();
   const t = useT();
+  if (waiting) {
+    return (
+      <ThemedText type="label" themeColor="textSecondary" style={{ textAlign: 'center' }}>
+        {t.common.timerWaiting}
+      </ThemedText>
+    );
+  }
   if (secondsLeft === null) return null;
   return (
     <ThemedText
