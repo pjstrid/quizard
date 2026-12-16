@@ -21,6 +21,9 @@ import {
   type NumericConfig,
   type NumericKey,
   type TugKey,
+  type UniqueKey,
+  TIERS,
+  tierAnswers,
 } from '@/lib/question-types';
 import { MAX_IMAGE_BYTES, removeQuestionImage, supportsImage, uploadQuestionImage } from '@/lib/question-image';
 import { friendlyError, supabase } from '@/lib/supabase';
@@ -66,6 +69,8 @@ function stateFrom(question: Question, key: unknown) {
     keyAnswers: [...keyAnswers, '', '', '', ''].slice(0, 4),
     listKey: question.type === 'list_timed' ? keyAnswers.join('\n') : '',
     tugRows: tugRowsFrom(question.type === 'tug_of_war' ? (key as TugKey | null)?.questions ?? [] : []),
+    uniqueTiers: TIERS.map((tier) => (question.type === 'unique_answer' ? tierAnswers(key as UniqueKey, tier).join('\n') : '')),
+    uniqueTraps: question.type === 'unique_answer' ? ((key as UniqueKey | null)?.traps ?? []).join('\n') : '',
   };
 }
 
@@ -99,6 +104,8 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const [keyAnswers, setKeyAnswers] = useState(initial?.keyAnswers ?? ['', '', '', '']);
   const [listKey, setListKey] = useState(initial?.listKey ?? '');
   const [tugRows, setTugRows] = useState<TugRow[]>(initial?.tugRows ?? emptyTugRows(TUG_BATCH));
+  const [uniqueTiers, setUniqueTiers] = useState<string[]>(initial?.uniqueTiers ?? ['', '', '', '', '']);
+  const [uniqueTraps, setUniqueTraps] = useState(initial?.uniqueTraps ?? '');
   const [timeLimit, setTimeLimit] = useState<number | null>(question ? question.time_limit_s : 30);
   const [manualTimer, setManualTimer] = useState(question?.manual_timer ?? false);
   const [points, setPoints] = useState(question?.points ?? 1);
@@ -112,6 +119,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const isList = type === 'list_timed';
   const isFreeText = type === 'free_text';
   const isTug = type === 'tug_of_war';
+  const isUnique = type === 'unique_answer';
 
   function changeType(next: QuestionType) {
     setType(next);
@@ -152,6 +160,9 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const filled = options.map((text, index) => ({ text: text.trim(), index })).filter((o) => o.text);
   const correctMapped = filled.flatMap((o, i) => (correct.includes(o.index) ? [i] : []));
   const numericValue = parseNumber(value, t.decimal);
+  // Unique answer: one answer per line in each tier (max 200, like the database).
+  const lines = (text: string, max: number) => text.split('\n').map((a) => a.trim()).filter(Boolean).slice(0, max);
+  const uniqueCount = uniqueTiers.reduce((sum, text) => sum + lines(text, 200).length, 0);
   const tugComplete = tugRows
     .map((r) => ({ prompt: r.prompt.trim(), answer: r.answer.trim() }))
     .filter((r) => r.prompt && r.answer);
@@ -165,6 +176,8 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       problem = rules.correct[0] === 1 ? t.form.problemCorrect : t.form.problemCorrectRange(rules.correct[0], rules.correct[1]);
   } else if (isList) {
     if (!timeLimit) problem = t.form.problemTimeLimit;
+  } else if (isUnique) {
+    if (uniqueCount === 0) problem = t.unique.problemKey;
   } else if (isTug) {
     if (tugHalfDone >= 0) problem = t.form.problemTugAnswer(tugHalfDone + 1);
     else if (tugComplete.length < 3) problem = t.form.problemTug;
@@ -181,6 +194,10 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       return { config: { fields }, answer: { answers } };
     }
     if (isTug) return { config: {}, answer: { questions: tugComplete } };
+    if (isUnique) {
+      const tiers = Object.fromEntries(TIERS.map((tier, i) => [String(tier), lines(uniqueTiers[i], 200)]));
+      return { config: {}, answer: { tiers, traps: lines(uniqueTraps, 100) } };
+    }
     if (isList) {
       const answers = listKey.split('\n').map((a) => a.trim()).filter(Boolean).slice(0, 300);
       return { config: {}, answer: { answers } };
@@ -256,6 +273,8 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
     setKeyAnswers(['', '', '', '']);
     setListKey('');
     setTugRows(emptyTugRows(TUG_BATCH));
+    setUniqueTiers(['', '', '', '', '']);
+    setUniqueTraps('');
     setPicked(null);
     setImagePath(null);
     onSaved();
@@ -431,7 +450,41 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
         </>
       )}
 
-      {!rules && !isFreeText && !isList && !isTug && (
+      {isUnique && (
+        <>
+          <ThemedText themeColor="textSecondary">{t.unique.keyHint}</ThemedText>
+          <ThemedText themeColor="textSecondary" style={{ fontStyle: 'italic' }}>
+            {t.unique.aiTip}
+          </ThemedText>
+          {TIERS.map((tier, i) => (
+            <View key={tier} style={{ gap: Spacing.one }}>
+              <ThemedText type="label">{t.unique.tier(tier, t.unique.tiers[i])}</ThemedText>
+              <TextInput
+                value={uniqueTiers[i]}
+                onChangeText={(text) => setUniqueTiers((prev) => prev.map((v, j) => (j === i ? text : v)))}
+                placeholder={t.unique.placeholder}
+                placeholderTextColor={theme.textSecondary}
+                accessibilityLabel={t.unique.tier(tier, t.unique.tiers[i])}
+                multiline
+                style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+              />
+            </View>
+          ))}
+          <ThemedText type="label">{t.unique.traps}</ThemedText>
+          <ThemedText themeColor="textSecondary">{t.unique.trapsHint}</ThemedText>
+          <TextInput
+            value={uniqueTraps}
+            onChangeText={setUniqueTraps}
+            placeholder={t.unique.placeholder}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel={t.unique.traps}
+            multiline
+            style={[styles.input, styles.multiline, { color: theme.text, borderColor: theme.border, backgroundColor: theme.background }]}
+          />
+        </>
+      )}
+
+      {!rules && !isFreeText && !isList && !isTug && !isUnique && (
         <View style={styles.optionRow}>
           <View style={{ flex: 2 }}>
             <TextField
@@ -473,8 +526,8 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
         </>
       )}
 
-      {/* A tug of war scores by rope position (1–3 points), so it has no points setting. */}
-      {!isTug && (
+      {/* A tug of war scores by rope position and a unique answer by tier, so neither has a points setting. */}
+      {!isTug && !isUnique && (
         <>
           <ThemedText type="label">{t.form.points}</ThemedText>
           <Chips

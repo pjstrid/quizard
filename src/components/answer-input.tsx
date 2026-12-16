@@ -44,6 +44,8 @@ export function AnswerInput(props: Props) {
         <FreeTextInput {...props} />
       ) : question.type === 'list_timed' ? (
         <ListInput {...props} />
+      ) : question.type === 'unique_answer' ? (
+        <UniqueInput {...props} />
       ) : (
         <ChoiceInput {...props} />
       )}
@@ -78,6 +80,28 @@ function FreeTextInput({ question, busy, onSubmit }: Props) {
         loading={busy}
         disabled={!anyFilled}
       />
+    </>
+  );
+}
+
+/** Unique answer: one single answer, so the team has to pick its best bet. */
+function UniqueInput({ busy, onSubmit }: Props) {
+  const theme = useTheme();
+  const t = useT();
+  const [text, setText] = useState('');
+
+  return (
+    <>
+      <TextInput
+        value={text}
+        onChangeText={setText}
+        placeholder={t.common.yourAnswer}
+        placeholderTextColor={theme.textSecondary}
+        accessibilityLabel={t.common.yourAnswer}
+        maxLength={80}
+        style={[styles.input, styles.textInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.backgroundElement }]}
+      />
+      <Button title={t.common.lockIn} onPress={() => onSubmit({ answer: text.trim() })} loading={busy} disabled={!text.trim()} />
     </>
   );
 }

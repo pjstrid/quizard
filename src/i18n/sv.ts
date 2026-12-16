@@ -126,6 +126,7 @@ export const sv = {
     free_text: 'Fritext',
     list_timed: 'Lista',
     tug_of_war: 'Dragkamp',
+    unique_answer: 'Unikt svar',
   },
 
   form: {
@@ -189,6 +190,7 @@ export const sv = {
     closest: 'Gissa ett tal. Närmast rätt svar vinner.',
     fields: (n: number) => `Skriv ${n} svar`,
     list: 'Skriv så många svar ni hinner innan tiden tar slut.',
+    unique: 'Ett enda svar. Ju ovanligare, desto fler poäng – men det måste finnas med i facit.',
   },
 
   answer: {
@@ -304,6 +306,26 @@ export const sv = {
     grading: 'Quizmastern rättar …',
     lockedAnswers: (locked: number, total: number) => `Låsta svar ${locked} / ${total}`,
     qrLabel: (code: string) => `QR-kod för att gå med med koden ${code}`,
+  },
+
+  unique: {
+    // One name per tier, 1–5 points.
+    tiers: ['Självklar', 'Känd', 'Klurig', 'Djupdykning', 'En på miljonen'],
+    tier: (points: number, name: string) => `${points} p · ${name}`,
+    traps: 'Fällor · 0 p',
+    trapsHint: 'Svar som låter rätt men är fel. De visas vid facit, för skratten.',
+    keyHint: 'Ett svar per rad. Lagen får poäng efter vilken nivå deras svar ligger på.',
+    aiTip: 'Tips: klistra in hela din lista i en AI-assistent och be den dela in svaren i fem nivåer efter hur kända de är.',
+    placeholder: 'Ett svar per rad',
+    problemKey: 'Lägg in minst ett godkänt svar.',
+    outside: 'Utanför facit',
+    rejected: 'Underkänt',
+    trap: 'Fälla!',
+    resultTier: (name: string, points: number) => `${name}! +${points}`,
+    resultTrap: 'Fälla! Inga poäng',
+    resultMiss: 'Inte med i facit',
+    setTier: (answer: string, points: number) => `Ge ${answer} ${points} poäng`,
+    gradingTitle: 'Rättning · välj nivå för varje svar, ✗ ger 0 poäng',
   },
 
   tug: {

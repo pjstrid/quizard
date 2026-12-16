@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { TeamMarker } from '@/components/team-marker';
 import { Chamfer } from '@/components/chamfer';
+import { UniqueTierPicker } from '@/components/unique-answer';
 import { ThemedText } from '@/components/themed-text';
 import { Card, ErrorText } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -33,7 +34,7 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
 
   async function toggle(answer: Answer, index: number) {
     const current = answer.grading ?? manualEntries(question, answer.payload).map(() => false);
-    const next = current.map((accepted, i) => (i === index ? !accepted : accepted));
+    const next = current.map((accepted, i) => (i === index ? !accepted : !!accepted));
     setError(null);
     const { error } = await supabase.rpc('grade_answer', { p_answer_id: answer.id, p_grading: next });
     if (error) setError(friendlyError(error));
@@ -43,7 +44,7 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
   return (
     <Card>
       <ThemedText type="label">
-        {t.grading.title}
+        {question.type === 'unique_answer' ? t.unique.gradingTitle : t.grading.title}
       </ThemedText>
       {showKey && keyAnswers.length > 0 && (
         <ThemedText themeColor="textSecondary">{t.grading.key(keyAnswers.join(', '))}</ThemedText>
@@ -52,7 +53,8 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
 
       {teams.map((team) => {
         const answer = answers.find((a) => a.team_id === team.id);
-        const entries = answer ? manualEntries(question, answer.payload) : [];
+        // A unique answer is graded with a tier picker instead of accept/reject chips.
+        const entries = answer && question.type !== 'unique_answer' ? manualEntries(question, answer.payload) : [];
         return (
           <View key={team.id} style={styles.team}>
             <View style={styles.teamHeader}>
@@ -65,12 +67,13 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
               )}
             </View>
             {!answer && <ThemedText themeColor="textSecondary">{t.common.noAnswer}</ThemedText>}
+            {answer && question.type === 'unique_answer' && <UniqueTierPicker answer={answer} />}
             <View style={styles.entries}>
               {entries.map((text, i) => (
                 <EntryChip
                   key={i}
                   text={text}
-                  accepted={answer?.grading?.[i] ?? false}
+                  accepted={!!answer?.grading?.[i]}
                   onPress={() => answer && toggle(answer, i)}
                 />
               ))}

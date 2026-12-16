@@ -184,7 +184,13 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
           {session.phase === 'locked' && isManualType(question.type) && (
             <ThemedText style={[styles.lead, { color: theme.primary }]}>{t.tv.grading}</ThemedText>
           )}
-          <QuestionBody large question={question} answerKey={revealed ? answerKey : null} />
+          <QuestionBody
+            large
+            question={question}
+            answerKey={revealed ? answerKey : null}
+            answers={revealed ? answers : undefined}
+            teams={teams}
+          />
         </Animated.View>
       }
       right={

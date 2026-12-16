@@ -9,7 +9,8 @@ export type QuestionType =
   | 'closest'
   | 'free_text'
   | 'list_timed'
-  | 'tug_of_war';
+  | 'tug_of_war'
+  | 'unique_answer';
 
 export type SessionStatus = 'lobby' | 'playing' | 'finished';
 export type SessionPhase = 'question' | 'locked' | 'reveal';
@@ -71,7 +72,8 @@ export type Answer = {
   points: number | null;
   graded: boolean;
   /** Manual types: one accepted/rejected flag per field or list item. */
-  grading: boolean[] | null;
+  /** Accepted per entry; unique_answer holds one tier (0–5) instead. */
+  grading: (boolean | number)[] | null;
 };
 
 export type ScoreRow = {
