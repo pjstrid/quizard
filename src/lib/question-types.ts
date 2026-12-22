@@ -60,6 +60,9 @@ export const isNumericType = (type: QuestionType) => type === 'range' || type ==
 export const isManualType = (type: QuestionType) =>
   type === 'free_text' || type === 'list_timed' || type === 'unique_answer';
 
+/** What teams and the big screen see: the short version when there is one (#34). */
+export const shownPrompt = (question: Question) => question.short_prompt ?? question.prompt;
+
 /** The five tiers of a unique answer, worth 1–5 points. */
 export const TIERS = [1, 2, 3, 4, 5] as const;
 

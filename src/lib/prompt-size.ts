@@ -1,4 +1,4 @@
-import { isChoiceType } from '@/lib/question-types';
+import { isChoiceType, shownPrompt } from '@/lib/question-types';
 import type { Question } from '@/lib/types';
 
 /** Font sizes tried for the question on the big screen, largest first. */
@@ -25,7 +25,7 @@ export function tvPromptStyle(question: Question) {
   let fontSize = SIZES[SIZES.length - 1];
   for (const size of SIZES) {
     const perLine = Math.floor(COLUMN_WIDTH / (size * CHAR_WIDTH));
-    const lines = Math.ceil(question.prompt.trim().length / perLine);
+    const lines = Math.ceil(shownPrompt(question).trim().length / perLine);
     if (lines * lineHeightFor(size) <= room) {
       fontSize = size;
       break;

@@ -91,6 +91,7 @@ Team phone ──submit_answer RPC (lock in)──► Postgres
 11. ✅ **Question images** (#24): multiple choice, several right, 50/50 and free text can have an image, uploaded with `expo-image-picker` to a private Supabase Storage bucket. Only the big screen shows it, once the question has started; team phones say "look at the big screen". Storage policies let only the quiz owner and paired displays download it (signed URLs).
 12. ✅ **Manual timer start** (#29): a timed question can wait for the quizmaster to start the clock.
 13. ✅ **Unique answer** (#31): one answer per team against a key in five tiers (1–5 points) plus traps. The big screen shows the key tier by tier with team markers.
+14. ✅ **Long questions on the big screen** (#33, #34): the big screen shrinks long question text to fit, and a question can have an optional short version that the big screen and team phones show while the quizmaster reads the full question.
 
 Hosting: the web app can be deployed to Vercel (`vercel.json`, see the README). Supabase stays the backend.
 

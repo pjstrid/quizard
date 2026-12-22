@@ -101,6 +101,7 @@ export const sv = {
 
   editor: {
     manualTimer: 'startas manuellt',
+    shortPrompt: (text: string) => `Kort version: ${text}`,
     quizName: 'Quizets namn',
     saveName: 'Spara namn',
     startGame: (count: number) => `Starta spel (${count} ${count === 1 ? 'fråga' : 'frågor'})`,
@@ -134,6 +135,9 @@ export const sv = {
     editQuestion: 'Redigera fråga',
     question: 'Fråga',
     questionPlaceholder: 'Skriv frågan här',
+    shortPrompt: 'Kort version (valfri)',
+    shortPromptHint: 'Visas på storskärmen och lagens telefoner. Du ser alltid hela frågan och läser upp den.',
+    shortPromptPlaceholder: 'T.ex. VM 1958: var spelades finalen?',
     trueOption: 'Sant',
     falseOption: 'Falskt',
     optionsSingle: 'Alternativ (tryck på bokstaven för rätt svar)',
@@ -395,6 +399,7 @@ export const sv = {
     invalid_grading: 'Rättningen stämmer inte med svaret. Ladda om och försök igen.',
     timer_not_started: 'Tiden har inte startat än.',
     no_time_limit: 'Välj en tidsgräns för att kunna starta tiden manuellt.',
+    invalid_short_prompt: 'Den korta versionen får vara högst 150 tecken.',
     not_manual_question: 'Den här frågan rättas automatiskt.',
     invalid_pick: 'Markera 2–3 rätta svar.',
     invalid_unit: 'Enheten får vara högst 20 tecken.',

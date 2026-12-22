@@ -142,6 +142,7 @@ export default function QuizScreen() {
               {q.time_limit_s && q.manual_timer ? ` · ${t.editor.manualTimer}` : ''}
             </ThemedText>
             <ThemedText style={styles.prompt}>{q.prompt}</ThemedText>
+            {q.short_prompt && <ThemedText themeColor="textSecondary">{t.editor.shortPrompt(q.short_prompt)}</ThemedText>}
             <QuestionImage path={q.image_path} height={140} />
             <QuestionBody question={q} answerKey={q.question_keys?.answer} />
             <View style={styles.toolbar}>

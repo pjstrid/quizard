@@ -60,6 +60,8 @@ export type Question = {
   points: number;
   /** Path in the private "question-images" bucket (classic templates only). */
   image_path: string | null;
+  /** Optional short version shown to teams and the big screen (#34). */
+  short_prompt: string | null;
 };
 
 export type Answer = {

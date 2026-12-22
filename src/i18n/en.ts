@@ -97,6 +97,7 @@ export const en: Strings = {
 
   editor: {
     manualTimer: 'started manually',
+    shortPrompt: (text) => `Short version: ${text}`,
     quizName: 'Quiz name',
     saveName: 'Save name',
     startGame: (count) => `Start game (${count} ${count === 1 ? 'question' : 'questions'})`,
@@ -129,6 +130,9 @@ export const en: Strings = {
     editQuestion: 'Edit question',
     question: 'Question',
     questionPlaceholder: 'Write the question here',
+    shortPrompt: 'Short version (optional)',
+    shortPromptHint: 'Shown on the big screen and the team phones. You always see the full question and read it out.',
+    shortPromptPlaceholder: 'E.g. World Cup 1958: where was the final?',
     trueOption: 'True',
     falseOption: 'False',
     optionsSingle: 'Options (tap the letter of the right answer)',
@@ -388,6 +392,7 @@ export const en: Strings = {
     invalid_grading: "The grading doesn't match the answer. Reload and try again.",
     timer_not_started: "The time hasn't started yet.",
     no_time_limit: 'Pick a time limit to start the time manually.',
+    invalid_short_prompt: 'The short version can be at most 150 characters.',
     not_manual_question: 'This question is graded automatically.',
     invalid_pick: 'Mark 2–3 right answers.',
     invalid_unit: 'The unit can be at most 20 characters.',

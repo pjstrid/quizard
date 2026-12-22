@@ -108,6 +108,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
   const [uniqueTraps, setUniqueTraps] = useState(initial?.uniqueTraps ?? '');
   const [timeLimit, setTimeLimit] = useState<number | null>(question ? question.time_limit_s : 30);
   const [manualTimer, setManualTimer] = useState(question?.manual_timer ?? false);
+  const [shortPrompt, setShortPrompt] = useState(question?.short_prompt ?? '');
   const [points, setPoints] = useState(question?.points ?? 1);
   // The saved image to keep (null once removed), and a newly picked one that is uploaded on save.
   const [imagePath, setImagePath] = useState<string | null>(question?.image_path ?? null);
@@ -250,6 +251,19 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
       }
     }
 
+    // A tug of war has no short version, so switching to one drops it.
+    const newShort = isTug ? null : shortPrompt.trim() || null;
+    if (newShort !== (question?.short_prompt ?? null)) {
+      const { error: shortError } = await supabase.rpc('set_question_short_prompt', {
+        p_question_id: (data as Question).id,
+        p_short_prompt: newShort ?? '',
+      });
+      if (shortError) {
+        setBusy(false);
+        return setError(friendlyError(shortError));
+      }
+    }
+
     // Other templates have no image, so switching to one drops it.
     const oldPath = question?.image_path ?? null;
     const newPath = withImage ? uploadedPath ?? imagePath : null;
@@ -267,6 +281,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
     setBusy(false);
     if (question) return onSaved();
     setPrompt('');
+    setShortPrompt('');
     setOptions(initialOptions(t, type));
     setCorrect([]);
     setValue('');
@@ -299,6 +314,20 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
         maxLength={500}
         multiline
       />
+
+      {/* A tug of war title is not read out, so it has no short version. */}
+      {!isTug && (
+        <>
+          <TextField
+            label={t.form.shortPrompt}
+            value={shortPrompt}
+            onChangeText={setShortPrompt}
+            placeholder={t.form.shortPromptPlaceholder}
+            maxLength={150}
+          />
+          <ThemedText themeColor="textSecondary">{t.form.shortPromptHint}</ThemedText>
+        </>
+      )}
 
       {supportsImage(type) && (
         <>
