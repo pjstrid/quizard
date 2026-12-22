@@ -20,6 +20,7 @@ import { useAnswers, useCurrentQuestion, useScoreboard } from '@/hooks/use-game'
 import { useSessionLive } from '@/hooks/use-session-live';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
+import { tvPromptStyle } from '@/lib/prompt-size';
 import { isManualType } from '@/lib/question-types';
 import { supabase } from '@/lib/supabase';
 import type { GameSession, Team } from '@/lib/types';
@@ -150,7 +151,7 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
         <ThemedText display themeColor="textSecondary" style={styles.counter}>
           {t.common.questionOf(session.question_index, session.question_count)} · {t.types.tug_of_war}
         </ThemedText>
-        <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+        <ThemedText style={[styles.prompt, tvPromptStyle(question)]}>{question.prompt}</ThemedText>
       </>
     );
     // The duel needs the whole width; the scoreboard joins it after the reveal.
@@ -178,7 +179,7 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
           <ThemedText display themeColor="textSecondary" style={styles.counter}>
             {t.common.questionOf(session.question_index, session.question_count)}
           </ThemedText>
-          <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+          <ThemedText style={[styles.prompt, tvPromptStyle(question)]}>{question.prompt}</ThemedText>
           <QuestionImage path={question.image_path} height={300} />
           {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} waiting={isTimerWaiting(session, question)} />}
           {session.phase === 'locked' && isManualType(question.type) && (

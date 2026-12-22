@@ -1,0 +1,37 @@
+import { isChoiceType } from '@/lib/question-types';
+import type { Question } from '@/lib/types';
+
+/** Font sizes tried for the question on the big screen, largest first. */
+const SIZES = [44, 38, 32, 28, 26];
+
+// The question column is about 715 px wide on the 1280×720 big screen, and an
+// average character in the font is a little over half the font size wide.
+const COLUMN_WIDTH = 715;
+const CHAR_WIDTH = 0.55;
+
+/** Height left for the question text, depending on what is shown below it (#33). */
+const ROOM = { options: 140, image: 110, imageAndOptions: 60, open: 420 };
+
+/**
+ * Font size for the question on the big screen: as large as possible while the
+ * text still leaves room for the options or image below it, so nothing ends up
+ * below the edge of a TV where nobody can scroll.
+ */
+export function tvPromptStyle(question: Question) {
+  const options = isChoiceType(question.type) || question.type === 'tug_of_war';
+  const image = !!question.image_path;
+  const room = image && options ? ROOM.imageAndOptions : image ? ROOM.image : options ? ROOM.options : ROOM.open;
+
+  let fontSize = SIZES[SIZES.length - 1];
+  for (const size of SIZES) {
+    const perLine = Math.floor(COLUMN_WIDTH / (size * CHAR_WIDTH));
+    const lines = Math.ceil(question.prompt.trim().length / perLine);
+    if (lines * lineHeightFor(size) <= room) {
+      fontSize = size;
+      break;
+    }
+  }
+  return { fontSize, lineHeight: lineHeightFor(fontSize) };
+}
+
+const lineHeightFor = (size: number) => Math.round(size * 1.23);
