@@ -17,7 +17,7 @@ import { useAnswers, useCurrentQuestion, useScoreboard } from '@/hooks/use-game'
 import { useSessionLive } from '@/hooks/use-session-live';
 import { useTheme } from '@/hooks/use-theme';
 import { useT } from '@/i18n';
-import { resultText, type AnswerPayload } from '@/lib/question-types';
+import { resultText, shownPrompt, type AnswerPayload } from '@/lib/question-types';
 import { friendlyError, supabase } from '@/lib/supabase';
 import type { GameSession, Question, Team } from '@/lib/types';
 import { useAuth } from '@/providers/auth-provider';
@@ -92,7 +92,7 @@ function PlayingView({ session, team, teams }: { session: GameSession; team: Tea
       <ThemedText type="label">
         {t.common.questionOf(session.question_index, session.question_count)}
       </ThemedText>
-      <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+      <ThemedText style={styles.prompt}>{shownPrompt(question)}</ThemedText>
       {/* The image is only on the big screen (#24), so point the team there. */}
       {question.image_path && (
         <ThemedText style={{ color: theme.primary }}>{t.play.lookAtBigScreen}</ThemedText>

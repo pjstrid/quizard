@@ -195,6 +195,8 @@ function PlayingView({ session, teams, error, busy, run }: PlayingProps) {
         {t.common.questionOf(session.question_index, session.question_count)}
       </ThemedText>
       <ThemedText style={styles.prompt}>{question.prompt}</ThemedText>
+      {/* The quizmaster reads the full question; this is what teams and the big screen see. */}
+      {question.short_prompt && <ThemedText themeColor="textSecondary">{t.editor.shortPrompt(question.short_prompt)}</ThemedText>}
       {session.phase === 'question' && <Countdown secondsLeft={secondsLeft} waiting={waiting} />}
 
       <QuestionBody

@@ -750,6 +750,22 @@ await expect('scoreboard sums the tiers', async () => {
 await rpc(QM, false, 'finish_quiz', sU.id);
 
 // ---------------------------------------------------------------------------
+// Short version of a question (#34): shown to teams and the big screen
+// ---------------------------------------------------------------------------
+
+const quizS = (await as(QM, false, `insert into quizzes (title) values ('Kort version') returning *`)).rows[0];
+const qS = (await as(QM, false, `select * from create_question($1, 'free_text', 'En lång fråga som läses upp', '{"fields":1}', '{"answers":[]}')`, [quizS.id])).rows[0];
+const setShort = (sub, anon, text) => rpc(sub, anon, 'set_question_short_prompt', qS.id, text);
+
+await expect('owner sets a short version (trimmed)', () => setShort(QM, false, '  Kort fråga '), (r) => r?.rows[0]?.short_prompt === 'Kort fråga');
+await expect('the short version is at most 150 characters', () => setShort(QM, false, 'x'.repeat(151)), err(/invalid_short_prompt/));
+await expect('another user cannot set it', () => setShort(OTHER, false, 'Fusk'), err(/not_quiz_owner/));
+await expect('a team cannot set it', () => setShort(T1, true, 'Fusk'), err(/not_quiz_owner/));
+await expect('a team cannot update it directly', () => as(T1, true, `update questions set short_prompt = 'Fusk' where id = $1`, [qS.id]), err(/permission denied/));
+await expect('the owner cannot bypass the RPC either', () => as(QM, false, `update questions set short_prompt = 'x' where id = $1`, [qS.id]), err(/permission denied/));
+await expect('an empty text clears it', () => setShort(QM, false, '   '), (r) => r?.rows[0]?.short_prompt === null);
+
+// ---------------------------------------------------------------------------
 // Keep-alive: the publishable key (role anon) may ping, nothing else
 // ---------------------------------------------------------------------------
 
