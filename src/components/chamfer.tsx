@@ -70,7 +70,10 @@ export function Chamfer({
         <Svg
           width={size.w}
           height={size.h}
-          style={[StyleSheet.absoluteFill, glow ? { filter: `drop-shadow(0 0 10px ${glow})` } : null]}
+          // zIndex -1 keeps the shape behind every child: on web an absolutely
+          // positioned element is otherwise painted over unpositioned children
+          // such as a bare TextInput, which then looks invisible.
+          style={[StyleSheet.absoluteFill, { zIndex: -1 }, glow ? { filter: `drop-shadow(0 0 10px ${glow})` } : null]}
           pointerEvents="none">
           <Polygon
             points={points(size.w, size.h, c, inset, corners).join(' ')}
