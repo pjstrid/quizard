@@ -136,7 +136,7 @@ export const sv = {
     question: 'Fråga',
     questionPlaceholder: 'Skriv frågan här',
     shortPrompt: 'Kort version (valfri)',
-    shortPromptHint: 'Visas på storskärmen och lagens telefoner. Du ser alltid hela frågan och läser upp den.',
+    shortPromptHint: 'Visas på storskärmen och lagens telefoner. Du ser alltid hela frågan och läser upp den. Radbrytningar syns, så du kan skriva en kort lista.',
     shortPromptPlaceholder: 'T.ex. VM 1958: var spelades finalen?',
     trueOption: 'Sant',
     falseOption: 'Falskt',

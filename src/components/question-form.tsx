@@ -324,6 +324,7 @@ export function QuestionForm({ quizId, question, answerKey, onSaved, onCancel }:
             onChangeText={setShortPrompt}
             placeholder={t.form.shortPromptPlaceholder}
             maxLength={150}
+            multiline
           />
           <ThemedText themeColor="textSecondary">{t.form.shortPromptHint}</ThemedText>
         </>

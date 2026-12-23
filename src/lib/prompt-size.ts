@@ -26,7 +26,9 @@ export function tvPromptStyle(question: Question) {
   let fontSize = SIZES[SIZES.length - 1];
   for (const size of SIZES) {
     const perLine = Math.floor(COLUMN_WIDTH / (size * CHAR_WIDTH));
-    const lines = Math.ceil(shownPrompt(question).trim().length / perLine);
+    // Every line break starts a new line, so a list counts each row on its own.
+    const rows = shownPrompt(question).trim().split('\n');
+    const lines = rows.reduce((sum, row) => sum + Math.max(1, Math.ceil(row.length / perLine)), 0);
     if (lines * lineHeightFor(size) <= room) {
       fontSize = size;
       break;
