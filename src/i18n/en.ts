@@ -131,7 +131,7 @@ export const en: Strings = {
     question: 'Question',
     questionPlaceholder: 'Write the question here',
     shortPrompt: 'Short version (optional)',
-    shortPromptHint: 'Shown on the big screen and the team phones. You always see the full question and read it out.',
+    shortPromptHint: 'Shown on the big screen and the team phones. You always see the full question and read it out. Line breaks show, so you can write a short list.',
     shortPromptPlaceholder: 'E.g. World Cup 1958: where was the final?',
     trueOption: 'True',
     falseOption: 'False',
