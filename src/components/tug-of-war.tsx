@@ -17,6 +17,7 @@ import { TeamMarker } from '@/components/team-marker';
 import { ThemedText } from '@/components/themed-text';
 import { Button, Card, ErrorText } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
+import { POLL_MS } from '@/hooks/use-session-live';
 import { useTheme } from '@/hooks/use-theme';
 import { useT, type Strings } from '@/i18n';
 import type { TugKey } from '@/lib/question-types';
@@ -24,13 +25,17 @@ import { friendlyError, supabase } from '@/lib/supabase';
 import type { GameSession, Question, Team, TugDuel } from '@/lib/types';
 
 /**
- * Tug of war (#20): two teams buzz to answer out loud, the quizmaster judges,
- * and every answer moves the rope one step. Three steps win the duel.
+ * Charge duel, called tug of war in the code (#20): two teams buzz to answer out
+ * loud, the quizmaster judges, and every answer moves the charge ("rope") one
+ * step. Three steps win the duel.
  * The live state lives in the `tug_duels` table; see the migration for the rules.
  */
 
-/** The duels of a tug of war question, live. Host, teams and the big screen may all read them. */
-export function useTugDuels(sessionId: string, questionId: string) {
+/**
+ * The duels of a tug of war question, live. Host, teams and the big screen may all read them.
+ * `poll` also fetches every POLL_MS (the big screen).
+ */
+export function useTugDuels(sessionId: string, questionId: string, poll = false) {
   const [duels, setDuels] = useState<TugDuel[]>([]);
 
   useEffect(() => {
@@ -52,12 +57,14 @@ export function useTugDuels(sessionId: string, questionId: string) {
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') load();
       });
+    const timer = poll ? setInterval(load, POLL_MS) : undefined;
 
     return () => {
       active = false;
+      clearInterval(timer);
       supabase.removeChannel(channel);
     };
-  }, [sessionId, questionId]);
+  }, [sessionId, questionId, poll]);
 
   return duels.filter((d) => d.question_id === questionId);
 }
@@ -109,7 +116,7 @@ type Side = 'a' | 'b';
 type Sizes = { cell: number; plant: number; pole: number; cable: number; bolt: number; cut: number; pad: number; font: number };
 // The small bar must fit a phone (about 290 px inside the card), so it has less chrome.
 const SIZES: Record<'small' | 'large', Sizes> = {
-  small: { cell: 34, plant: 30, pole: 5, cable: 5, bolt: 10, cut: 5, pad: 2, font: 9 },
+  small: { cell: 34, plant: 30, pole: 5, cable: 5, bolt: 10, cut: 5, pad: 3, font: 9 },
   large: { cell: 58, plant: 56, pole: 10, cable: 20, bolt: 24, cut: 12, pad: 6, font: 16 },
 };
 const PULSE_MS = 450;
@@ -126,13 +133,17 @@ function Bolt({ size, color }: { size: number; color: string }) {
   );
 }
 
-/** The blinking bolt next to the leading team's pole, like a phone that's charging. */
-function ChargingBolt({ show, size }: { show: boolean; size: number }) {
+/**
+ * The blinking bolt next to the leading team's pole, like a phone that's charging.
+ * It stays still on the big screen: a never-ending animation redraws every frame,
+ * which is too much for a weak smart TV browser.
+ */
+function ChargingBolt({ show, size, still }: { show: boolean; size: number; still?: boolean }) {
   const theme = useTheme();
   const blink = useSharedValue(1);
   useEffect(() => {
-    blink.value = show ? withRepeat(withSequence(withTiming(1, { duration: 500 }), withTiming(0.3, { duration: 500 })), -1) : 1;
-  }, [show, blink]);
+    blink.value = show && !still ? withRepeat(withSequence(withTiming(1, { duration: 500 }), withTiming(0.3, { duration: 500 })), -1) : 1;
+  }, [show, still, blink]);
   const style = useAnimatedStyle(() => ({ opacity: blink.value }));
   return (
     <Animated.View style={[{ width: size, alignItems: 'center' }, style]}>
@@ -272,9 +283,12 @@ export function TugBar({ duel, teams, large }: { duel: TugDuel; teams: Team[]; l
     const color = side === 'a' ? colorA : colorB;
     const steps = side === 'a' ? [3, 2, 1] : [1, 2, 3];
     const full = Math.abs(duel.rope) === 3 && charging;
+    // The shell is cut on the same corners as its cells, so no cell corner sticks out of it.
+    const corners = side === 'a' ? 'tr-bl' : 'tl-br';
     return (
       <Chamfer
         style={[styles.shell, { height: size.cell + size.pad * 2, padding: size.pad, gap: size.pad }]}
+        corners={corners}
         cut={size.cut + 3}
         fill={theme.background}
         stroke={charging ? color : theme.border}
@@ -293,7 +307,7 @@ export function TugBar({ duel, teams, large }: { duel: TugDuel; teams: Team[]; l
         ))}
         {full && (
           <Animated.View style={[StyleSheet.absoluteFill, shellFlashStyle]} pointerEvents="none">
-            <Chamfer style={{ flex: 1 }} cut={size.cut + 3} stroke="#FFFFFF" strokeWidth={large ? 3 : 2} />
+            <Chamfer style={{ flex: 1 }} corners={corners} cut={size.cut + 3} stroke="#FFFFFF" strokeWidth={large ? 3 : 2} />
           </Animated.View>
         )}
       </Chamfer>
@@ -320,7 +334,7 @@ export function TugBar({ duel, teams, large }: { duel: TugDuel; teams: Team[]; l
         <TeamName team={teamB} large={large} leading={duel.rope > 0} right />
       </View>
       <View style={styles.bar}>
-        <ChargingBolt show={duel.rope < 0} size={size.bolt} />
+        <ChargingBolt show={duel.rope < 0} size={size.bolt} still={large} />
         {pole('a')}
         {shell('a')}
         {cable}
@@ -336,7 +350,7 @@ export function TugBar({ duel, teams, large }: { duel: TugDuel; teams: Team[]; l
         {cable}
         {shell('b')}
         {pole('b')}
-        <ChargingBolt show={duel.rope > 0} size={size.bolt} />
+        <ChargingBolt show={duel.rope > 0} size={size.bolt} still={large} />
         <Animated.View
           pointerEvents="none"
           style={[styles.pulse, { width: size.pad * 3, height: size.pad * 3, marginTop: -size.pad * 1.5, backgroundColor: theme.primary }, pulseStyle]}
@@ -633,7 +647,7 @@ function BuzzButton({ color, label, disabled, onPress }: { color: string; label:
 export function TvTug({ session, question, teams }: { session: GameSession; question: Question; teams: Team[] }) {
   const t = useT();
   const theme = useTheme();
-  const duels = useTugDuels(session.id, question.id);
+  const duels = useTugDuels(session.id, question.id, true);
   const duel = duels.find((d) => d.active);
   const secondsLeft = useBuzzCountdown(duel);
 

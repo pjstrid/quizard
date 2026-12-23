@@ -10,7 +10,8 @@ const COLUMN_WIDTH = 715;
 const CHAR_WIDTH = 0.55;
 
 /** Height left for the question text, depending on what is shown below it (#33). */
-const ROOM = { options: 140, image: 110, imageAndOptions: 60, open: 420 };
+// With an image the options are left out (they are on the phones), so the image decides.
+const ROOM = { options: 140, image: 110, open: 420 };
 
 /**
  * Font size for the question on the big screen: as large as possible while the
@@ -20,7 +21,7 @@ const ROOM = { options: 140, image: 110, imageAndOptions: 60, open: 420 };
 export function tvPromptStyle(question: Question) {
   const options = isChoiceType(question.type) || question.type === 'tug_of_war';
   const image = !!question.image_path;
-  const room = image && options ? ROOM.imageAndOptions : image ? ROOM.image : options ? ROOM.options : ROOM.open;
+  const room = image ? ROOM.image : options ? ROOM.options : ROOM.open;
 
   let fontSize = SIZES[SIZES.length - 1];
   for (const size of SIZES) {

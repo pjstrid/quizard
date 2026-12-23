@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { POLL_MS } from '@/hooks/use-session-live';
 import { supabase } from '@/lib/supabase';
 import type { Answer, GameSession, Question, ScoreRow } from '@/lib/types';
 
@@ -51,8 +52,9 @@ export function useCurrentQuestion(session: GameSession | null) {
 
 /**
  * Live answers for a question. The host gets every team's answer, a team only its own (RLS).
+ * `poll` also fetches every POLL_MS (the big screen).
  */
-export function useAnswers(sessionId: string | undefined, questionId: string | undefined) {
+export function useAnswers(sessionId: string | undefined, questionId: string | undefined, poll = false) {
   const [answers, setAnswers] = useState<Answer[]>([]);
 
   useEffect(() => {
@@ -79,12 +81,14 @@ export function useAnswers(sessionId: string | undefined, questionId: string | u
       .subscribe((status) => {
         if (status === 'SUBSCRIBED') load();
       });
+    const timer = poll ? setInterval(load, POLL_MS) : undefined;
 
     return () => {
       active = false;
+      clearInterval(timer);
       supabase.removeChannel(channel);
     };
-  }, [sessionId, questionId]);
+  }, [sessionId, questionId, poll]);
 
   return answers.filter((a) => a.question_id === questionId);
 }

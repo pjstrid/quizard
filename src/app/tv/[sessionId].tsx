@@ -34,7 +34,7 @@ export default function TvScreen() {
   const { sessionId } = useLocalSearchParams<{ sessionId: string }>();
   const theme = useTheme();
   const t = useT();
-  const { session, teams, loading } = useSessionLive(sessionId);
+  const { session, teams, loading } = useSessionLive(sessionId, true);
   const title = useQuizTitle(session?.quiz_id);
 
   if (loading) return <Loading />;
@@ -132,7 +132,7 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
   const theme = useTheme();
   const t = useT();
   const { question, answerKey } = useCurrentQuestion(session);
-  const answers = useAnswers(session.id, question?.id);
+  const answers = useAnswers(session.id, question?.id, true);
   const scores = useScoreboard(
     session.id,
     `${session.current_position}-${session.phase}-${teams.length}-${session.scores_version}`,
@@ -191,6 +191,8 @@ function Playing({ session, teams, wide }: { session: GameSession; teams: Team[]
             answerKey={revealed ? answerKey : null}
             answers={revealed ? answers : undefined}
             teams={teams}
+            // Options don't fit under an image, and the teams have them on their phones.
+            onlyCorrectOptions={!!question.image_path}
           />
         </Animated.View>
       }

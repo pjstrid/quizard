@@ -101,7 +101,7 @@ function PlayingView({ session, team, teams }: { session: GameSession; team: Tea
         <TeamTug session={session} question={question} team={team} teams={teams} />
       ) : (
         // key: a fresh component (and empty selection) for every question
-        <AnswerArea key={question.id} session={session} question={question} answerKey={answerKey} />
+        <AnswerArea key={question.id} session={session} question={question} answerKey={answerKey} team={team} />
       )}
       {session.phase === 'reveal' && <Scoreboard rows={scores} highlightTeamId={team.id} />}
     </>
@@ -112,10 +112,12 @@ function AnswerArea({
   session,
   question,
   answerKey,
+  team,
 }: {
   session: GameSession;
   question: Question;
   answerKey: Record<string, unknown> | null;
+  team: Team;
 }) {
   const theme = useTheme();
   const t = useT();
@@ -160,6 +162,9 @@ function AnswerArea({
           payload={myAnswer?.payload}
           answerKey={revealed ? answerKey : null}
           grading={revealed ? myAnswer?.grading : null}
+          // A team only reads its own answer, so the key marks just that one.
+          answers={revealed && myAnswer ? [myAnswer] : undefined}
+          teams={[team]}
         />
       )}
 

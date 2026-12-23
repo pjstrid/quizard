@@ -17,9 +17,11 @@ type Props = {
   onSelect?: (index: number) => void;
   disabled?: boolean;
   large?: boolean;
+  /** Show only the right option(s) once revealed, and nothing before (big screen with an image). */
+  onlyCorrect?: boolean;
 };
 
-export function ChoiceList({ options, selected = [], correct, onSelect, disabled, large }: Props) {
+export function ChoiceList({ options, selected = [], correct, onSelect, disabled, large, onlyCorrect }: Props) {
   const theme = useTheme();
   const t = useT();
   const revealed = !!correct && correct.length > 0;
@@ -30,6 +32,7 @@ export function ChoiceList({ options, selected = [], correct, onSelect, disabled
         const isSelected = selected.includes(index);
         const isCorrect = revealed && correct.includes(index);
         const isWrongPick = revealed && isSelected && !isCorrect;
+        if (onlyCorrect && !isCorrect) return null;
 
         // Light grey options with dark text; green/red fills after the reveal
         // (with ✓/✗ so color is never the only signal); yellow frame = picked.

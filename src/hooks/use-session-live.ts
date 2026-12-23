@@ -5,13 +5,22 @@ import { friendlyError, supabase } from '@/lib/supabase';
 import type { GameSession, Team } from '@/lib/types';
 
 /**
+ * How often the big screen fetches live data again, in case it missed a realtime
+ * message. A smart TV browser silently stopped getting them during a playtest
+ * and stayed on an old question. Only the big screen polls: it controls nothing,
+ * so an answer that arrives late can't confuse it.
+ */
+export const POLL_MS = 5000;
+
+/**
  * Live state for a game session: the session row plus its teams.
  * Used by the host lobby as well as the team phones.
  *
  * Realtime: we listen for postgres_changes on `teams` and `game_sessions`.
  * RLS applies to realtime too, so each client only receives rows it is allowed to read.
+ * `poll` also fetches every POLL_MS (the big screen).
  */
-export function useSessionLive(sessionId: string | undefined) {
+export function useSessionLive(sessionId: string | undefined, poll = false) {
   const [session, setSession] = useState<GameSession | null>(null);
   const [teams, setTeams] = useState<Team[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,6 +77,13 @@ export function useSessionLive(sessionId: string | undefined) {
         }
       });
 
+    const timer = poll
+      ? setInterval(() => {
+          loadSession();
+          loadTeams();
+        }, POLL_MS)
+      : undefined;
+
     // Coming back to the app (phone unlocked, tab refocused): realtime may have
     // missed events while asleep, so fetch the current state again (#6).
     const appState = AppState.addEventListener('change', (state) => {
@@ -79,10 +95,11 @@ export function useSessionLive(sessionId: string | undefined) {
 
     return () => {
       active = false;
+      clearInterval(timer);
       appState.remove();
       supabase.removeChannel(channel);
     };
-  }, [sessionId]);
+  }, [sessionId, poll]);
 
   return { session, teams, loading, error };
 }
