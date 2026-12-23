@@ -36,10 +36,12 @@ type Props = {
   /** Unique answer after the reveal: shows which teams gave which answer in the key. */
   answers?: Answer[];
   teams?: Team[];
+  /** Choice types: hide the options and show only the right one after the reveal. */
+  onlyCorrectOptions?: boolean;
 };
 
 /** Read-only view of a question: options or numeric answers, with the correct answer when given. */
-export function QuestionBody({ question, answerKey, payload, large, hideHint, grading, answers, teams }: Props) {
+export function QuestionBody({ question, answerKey, payload, large, hideHint, grading, answers, teams, onlyCorrectOptions }: Props) {
   const theme = useTheme();
   const t = useT();
   const hint = hideHint ? null : typeHint(t, question);
@@ -132,6 +134,7 @@ export function QuestionBody({ question, answerKey, payload, large, hideHint, gr
           options={(question.config as ChoiceConfig).options}
           selected={pickedIndexes(payload)}
           correct={answerKey ? correctIndexes(answerKey) : null}
+          onlyCorrect={onlyCorrectOptions}
         />
       </View>
     );
