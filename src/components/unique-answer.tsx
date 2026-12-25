@@ -65,12 +65,15 @@ export function UniqueKeyView({
   const outside: Chip[] = given
     .filter((g) => g.tier === 0 && g.match !== 'trap')
     .map((g) => ({ text: g.text, teams: [g.team] }));
+  // A long key doesn't fit on the big screen in large chips, so it uses the small ones.
+  const chipCount = sections.reduce((sum, s) => sum + s.chips.length, traps.length + outside.length);
+  const big = large && chipCount <= 24;
 
   return (
-    <View style={{ gap: large ? Spacing.three : Spacing.two }}>
-      {sections.map((s) => (s.chips.length > 0 ? <Row key={s.label} label={s.label} chips={s.chips} large={large} tone="success" /> : null))}
-      {traps.length > 0 && <Row label={t.unique.traps} chips={traps} large={large} tone="danger" />}
-      {outside.length > 0 && <Row label={t.unique.outside} chips={outside} large={large} tone="muted" />}
+    <View style={{ gap: big ? Spacing.three : Spacing.two }}>
+      {sections.map((s) => (s.chips.length > 0 ? <Row key={s.label} label={s.label} chips={s.chips} large={big} tone="success" /> : null))}
+      {traps.length > 0 && <Row label={t.unique.traps} chips={traps} large={big} tone="danger" />}
+      {outside.length > 0 && <Row label={t.unique.outside} chips={outside} large={big} tone="muted" />}
     </View>
   );
 }
