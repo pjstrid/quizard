@@ -19,7 +19,8 @@ const ROOM = { options: 140, image: 110, open: 420 };
  * below the edge of a TV where nobody can scroll.
  */
 export function tvPromptStyle(question: Question) {
-  const options = isChoiceType(question.type) || question.type === 'tug_of_war';
+  // The unique answer key shown after the reveal needs as much room as options.
+  const options = isChoiceType(question.type) || question.type === 'tug_of_war' || question.type === 'unique_answer';
   const image = !!question.image_path;
   const room = image ? ROOM.image : options ? ROOM.options : ROOM.open;
 

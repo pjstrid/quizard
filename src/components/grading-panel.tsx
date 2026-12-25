@@ -32,9 +32,14 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
   const [error, setError] = useState<string | null>(null);
   const keyAnswers = (answerKey as ManualKey | null)?.answers ?? [];
 
+  // The last grading sent per answer. Quick taps build on it instead of on the
+  // realtime copy, which may not have arrived yet (a second tap undid the first).
+  const [sent, setSent] = useState<Record<string, boolean[]>>({});
+
   async function toggle(answer: Answer, index: number) {
-    const current = answer.grading ?? manualEntries(question, answer.payload).map(() => false);
+    const current = sent[answer.id] ?? answer.grading ?? manualEntries(question, answer.payload).map(() => false);
     const next = current.map((accepted, i) => (i === index ? !accepted : !!accepted));
+    setSent((s) => ({ ...s, [answer.id]: next }));
     setError(null);
     const { error } = await supabase.rpc('grade_answer', { p_answer_id: answer.id, p_grading: next });
     if (error) setError(friendlyError(error));
@@ -55,6 +60,7 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
         const answer = answers.find((a) => a.team_id === team.id);
         // A unique answer is graded with a tier picker instead of accept/reject chips.
         const entries = answer && question.type !== 'unique_answer' ? manualEntries(question, answer.payload) : [];
+        const grading = answer ? (sent[answer.id] ?? answer.grading) : null;
         return (
           <View key={team.id} style={styles.team}>
             <View style={styles.teamHeader}>
@@ -73,7 +79,7 @@ export function GradingPanel({ question, answerKey, teams, answers, showKey = tr
                 <EntryChip
                   key={i}
                   text={text}
-                  accepted={!!answer?.grading?.[i]}
+                  accepted={!!grading?.[i]}
                   onPress={() => answer && toggle(answer, i)}
                 />
               ))}

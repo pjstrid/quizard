@@ -44,10 +44,11 @@ export function TeamStatus({ team, answer, revealed, timeUp, question, large }: 
   return (
     <View style={styles.row}>
       <TeamMarker color={team.color} size={large ? 28 : 18} />
-      <ThemedText style={{ flex: 1, fontSize: size, lineHeight: size * 1.3, fontWeight: 600 }}>{team.name}</ThemedText>
+      <ThemedText style={{ flexGrow: 1, fontSize: size, lineHeight: size * 1.3, fontWeight: 600 }}>{team.name}</ThemedText>
       {/* Keyed by the text, so the lock mark and the result pop in when they change (#6). */}
-      <Animated.View key={status} entering={ZoomIn.springify().damping(12)}>
-        <ThemedText style={{ color, fontWeight: 700, fontSize: large ? 26 : 16, lineHeight: large ? 34 : 22 }}>
+      {/* A long answer wraps instead of pushing the mark out of the card. */}
+      <Animated.View key={status} entering={ZoomIn.springify().damping(12)} style={styles.status}>
+        <ThemedText style={{ color, fontWeight: 700, fontSize: large ? 26 : 16, lineHeight: large ? 34 : 22, textAlign: 'right' }}>
           {status}
         </ThemedText>
       </Animated.View>
@@ -57,4 +58,5 @@ export function TeamStatus({ team, answer, revealed, timeUp, question, large }: 
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.one },
+  status: { flexShrink: 1 },
 });
